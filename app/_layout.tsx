@@ -14,6 +14,7 @@ import { InstrumentSerif_400Regular_Italic } from "@expo-google-fonts/instrument
 import * as SplashScreen from "expo-splash-screen";
 import { queryClient } from "@/lib/queryClient";
 import { useAuthStore } from "@/store/authStore";
+import { useLanguageStore } from "@/store/languageStore";
 import { useSavedStore } from "@/store/savedStore";
 import { Colors } from "@/constants/colors";
 import "../global.css";
@@ -22,6 +23,9 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const loadStoredAuth = useAuthStore((s) => s.loadStoredAuth);
+  const isAuthLoading = useAuthStore((s) => s.isLoading);
+  const loadLocale = useLanguageStore((s) => s.loadLocale);
+  const isLocaleLoaded = useLanguageStore((s) => s.isLoaded);
   const loadSaved = useSavedStore((s) => s.loadSaved);
 
   const [fontsLoaded] = useFonts({
@@ -34,20 +38,24 @@ export default function RootLayout() {
 
   useEffect(() => {
     loadStoredAuth();
+    loadLocale();
     loadSaved();
-  }, [loadStoredAuth, loadSaved]);
+  }, [loadStoredAuth, loadLocale, loadSaved]);
+
+  // Wait for the saved session and language so the first screen does not flicker.
+  const isReady = fontsLoaded && !isAuthLoading && isLocaleLoaded;
 
   const onLayoutReady = useCallback(async () => {
-    if (fontsLoaded) {
+    if (isReady) {
       await SplashScreen.hideAsync();
     }
-  }, [fontsLoaded]);
+  }, [isReady]);
 
   useEffect(() => {
     onLayoutReady();
   }, [onLayoutReady]);
 
-  if (!fontsLoaded) return null;
+  if (!isReady) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -67,6 +75,8 @@ export default function RootLayout() {
           <Stack.Screen name="job/create" />
           <Stack.Screen name="job/browse" />
           <Stack.Screen name="job/my-jobs" />
+          <Stack.Screen name="job/my-proposals" />
+          <Stack.Screen name="profile/edit" />
           <Stack.Screen name="proposal/[jobId]" />
           <Stack.Screen name="review/create" />
           <Stack.Screen name="subscription/index" />

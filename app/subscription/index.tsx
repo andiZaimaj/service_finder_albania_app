@@ -7,23 +7,35 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
+import { ListStatus } from "@/components/ui/ListStatus";
 import { ChevronLeftIcon, CheckIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
-import * as subscriptionsApi from "@/lib/api/subscriptions";
+import { useCancelSubscription, useCheckout, useMySubscription } from "@/hooks/useSubscription";
+import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
+import type { SubscriptionTier } from "@/types/api";
+
+const PLANS: { tier: SubscriptionTier; key: "basic" | "pro"; price: string }[] = [
+  { tier: "BASIC", key: "basic", price: "1,500 L/mo" },
+  { tier: "PRO", key: "pro", price: "3,000 L/mo" },
+];
 
 export default function SubscriptionScreen() {
-  const basicFeatures = i18n.t("subscription.features.basic") as unknown as string[];
-  const proFeatures = i18n.t("subscription.features.pro") as unknown as string[];
+  const { data: subscription, isLoading, isSuccess, error, refetch } = useMySubscription();
+  const checkoutMutation = useCheckout();
+  const cancelMutation = useCancelSubscription();
 
-  const handleSubscribe = async (tier: "BASIC" | "PRO") => {
-    try {
-      const { url } = await subscriptionsApi.checkout(tier);
-      await WebBrowser.openBrowserAsync(url);
-    } catch {
-      // handle error
-    }
+  const currentPlan = PLANS.find((plan) => plan.tier === subscription?.tier);
+  const actionError = checkoutMutation.error ?? cancelMutation.error;
+
+  const handleSubscribe = (tier: SubscriptionTier) => {
+    checkoutMutation.mutate(tier, {
+      onSuccess: async ({ url }) => {
+        await WebBrowser.openBrowserAsync(url);
+        refetch();
+      },
+    });
   };
 
   return (
@@ -37,55 +49,82 @@ export default function SubscriptionScreen() {
           <View style={{ width: 44 }} />
         </View>
 
-        {/* Current plan */}
-        <GlassCard>
-          <Text style={styles.sectionLabel}>{i18n.t("subscription.currentPlan")}</Text>
-          <Chip label={i18n.t("subscription.noPlan")} variant="sand" />
-        </GlassCard>
-
-        {/* Basic Plan */}
-        <GlassCard>
-          <View style={styles.planHeader}>
-            <Text style={styles.planName}>{i18n.t("subscription.basic")}</Text>
-            <Text style={styles.planPrice}>1,500 L/mo</Text>
-          </View>
-          <View style={styles.features}>
-            {basicFeatures.map((feature, idx) => (
-              <View key={idx} style={styles.featureRow}>
-                <CheckIcon size={16} color={Colors.sage} />
-                <Text style={styles.featureText}>{feature}</Text>
+        {!isSuccess ? (
+          <ListStatus isLoading={isLoading} error={error} onRetry={refetch} />
+        ) : (
+          <>
+            {/* Current plan */}
+            <GlassCard>
+              <Text style={styles.sectionLabel}>{i18n.t("subscription.currentPlan")}</Text>
+              <View style={styles.currentRow}>
+                <Chip
+                  label={i18n.t(currentPlan ? `subscription.${currentPlan.key}` : "subscription.noPlan")}
+                  active={!!currentPlan}
+                  variant={currentPlan ? "sage" : "sand"}
+                />
+                {subscription?.currentPeriodEnd && (
+                  <Text style={styles.featureText}>
+                    {i18n.t("subscription.paidUntil", {
+                      date: new Date(subscription.currentPeriodEnd).toLocaleDateString(),
+                    })}
+                  </Text>
+                )}
               </View>
-            ))}
-          </View>
-          <PillButton
-            title={i18n.t("subscription.subscribe")}
-            variant="outline"
-            onPress={() => handleSubscribe("BASIC")}
-          />
-        </GlassCard>
+              {currentPlan && (
+                <>
+                  <Text style={styles.hint}>
+                    {i18n.t(cancelMutation.isSuccess ? "subscription.cancelled" : "subscription.switchHint")}
+                  </Text>
+                  {!cancelMutation.isSuccess && (
+                    <PillButton
+                      title={i18n.t("subscription.cancel")}
+                      variant="outline"
+                      size="sm"
+                      onPress={() => cancelMutation.mutate()}
+                      loading={cancelMutation.isPending}
+                    />
+                  )}
+                </>
+              )}
+            </GlassCard>
 
-        {/* Pro Plan */}
-        <GlassCard style={styles.proPlan}>
-          <View style={styles.planHeader}>
-            <View style={styles.proLabel}>
-              <Text style={styles.planName}>{i18n.t("subscription.pro")}</Text>
-              <Chip label="Popular" active variant="sage" />
-            </View>
-            <Text style={styles.planPrice}>3,000 L/mo</Text>
-          </View>
-          <View style={styles.features}>
-            {proFeatures.map((feature, idx) => (
-              <View key={idx} style={styles.featureRow}>
-                <CheckIcon size={16} color={Colors.sage} />
-                <Text style={styles.featureText}>{feature}</Text>
-              </View>
-            ))}
-          </View>
-          <PillButton
-            title={i18n.t("subscription.subscribe")}
-            onPress={() => handleSubscribe("PRO")}
-          />
-        </GlassCard>
+            {actionError && <Text style={styles.errorText}>{getErrorMessage(actionError)}</Text>}
+
+            {PLANS.map((plan) => {
+              const isPro = plan.tier === "PRO";
+              const features = i18n.t(`subscription.features.${plan.key}`) as unknown as string[];
+              return (
+                <GlassCard key={plan.tier} style={isPro ? styles.proPlan : undefined}>
+                  <View style={styles.planHeader}>
+                    <View style={styles.proLabel}>
+                      <Text style={styles.planName}>{i18n.t(`subscription.${plan.key}`)}</Text>
+                      {isPro && <Chip label={i18n.t("subscription.popular")} active variant="sage" />}
+                    </View>
+                    <Text style={styles.planPrice}>{plan.price}</Text>
+                  </View>
+                  <View style={styles.features}>
+                    {features.map((feature) => (
+                      <View key={feature} style={styles.featureRow}>
+                        <CheckIcon size={16} color={Colors.sage} />
+                        <Text style={styles.featureText}>{feature}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {/* A second checkout would charge for both plans. */}
+                  {!currentPlan && (
+                    <PillButton
+                      title={i18n.t("subscription.subscribe")}
+                      variant={isPro ? "primary" : "outline"}
+                      onPress={() => handleSubscribe(plan.tier)}
+                      loading={checkoutMutation.isPending && checkoutMutation.variables === plan.tier}
+                      disabled={checkoutMutation.isPending}
+                    />
+                  )}
+                </GlassCard>
+              );
+            })}
+          </>
+        )}
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -110,6 +149,24 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemibold,
     color: Colors.ink2,
     marginBottom: 8,
+  },
+  currentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  hint: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.inkSoft,
+    marginVertical: 12,
+  },
+  errorText: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.error,
+    textAlign: "center",
   },
   planHeader: {
     flexDirection: "row",

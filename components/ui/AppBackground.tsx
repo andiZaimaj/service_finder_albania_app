@@ -29,6 +29,7 @@ export function AppBackground({ children, safeArea = true }: AppBackgroundProps)
 const styles = StyleSheet.create({
   gradient: {
     flex: 1,
+    overflow: "hidden",
   },
   container: {
     flex: 1,

@@ -82,7 +82,8 @@ app/                    # Expo Router pages
   (auth)/               # Auth screens (welcome, login, register)
   (tabs)/               # Main tab screens (home, saved, inbox, profile)
   worker/[id]           # Worker profile
-  job/                  # Job screens (detail, create, browse, my-jobs)
+  job/                  # Job screens (detail, create, browse, my-jobs, my-proposals)
+  profile/edit          # Worker profile editing (trades, cities, bio)
   proposal/[jobId]      # Proposals view
   messages/[userId]     # Chat conversation
   notifications/        # Notifications list

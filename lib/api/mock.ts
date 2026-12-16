@@ -3,11 +3,11 @@ import type {
   User,
   Job,
   Proposal,
+  ProposalWorker,
   Review,
   Conversation,
   Message,
   Notification,
-  Subscription,
   AuthResponse,
 } from "@/types/api";
 
@@ -26,37 +26,37 @@ export const mockWorkers: Worker[] = [
   {
     id: "w1", userId: "u1", user: mockUsers[0], bio: "Elektricist me 15 vjet eksperiencë. Punoj me sisteme shtëpiake dhe industriale.",
     businessName: "Kola Elektrike", cities: ["Tiranë", "Durrës"], categories: ["electrician"],
-    rating: 4.9, reviewCount: 47, jobsCompleted: 89, startsAt: 3000, verified: true, idUploaded: true,
+    rating: 4.9, reviewCount: 47, jobsCompleted: 89, startsAt: 3000, verified: true,
   },
   {
     id: "w2", userId: "u2", user: mockUsers[1], bio: "Hidraulik profesional. Riparime, instalime, mirëmbajtje tubacionesh.",
     cities: ["Durrës", "Tiranë"], categories: ["plumber"],
-    rating: 4.7, reviewCount: 32, jobsCompleted: 61, startsAt: 2500, verified: true, idUploaded: true,
+    rating: 4.7, reviewCount: 32, jobsCompleted: 61, startsAt: 2500, verified: true,
   },
   {
     id: "w3", userId: "u3", user: mockUsers[2], bio: "Shërbime pastrimi profesionale për shtëpi dhe zyra. Pastrim i thellë, pastrim pas ndërtimit.",
     cities: ["Vlorë", "Fier"], categories: ["cleaner"],
-    rating: 4.8, reviewCount: 56, jobsCompleted: 120, startsAt: 2000, verified: true, idUploaded: true,
+    rating: 4.8, reviewCount: 56, jobsCompleted: 120, startsAt: 2000, verified: true,
   },
   {
     id: "w4", userId: "u4", user: mockUsers[3], bio: "Mekanik me specializim në makina evropiane. Diagnostikim kompjuterik, riparime motorri.",
     businessName: "Auto Selmani", cities: ["Tiranë"], categories: ["mechanic"],
-    rating: 4.6, reviewCount: 28, jobsCompleted: 45, startsAt: 3500, verified: false, idUploaded: true,
+    rating: 4.6, reviewCount: 28, jobsCompleted: 45, startsAt: 3500, verified: false,
   },
   {
     id: "w5", userId: "u5", user: mockUsers[4], bio: "Piktor dekorativ dhe industrial. Lyerje shtëpish, zyresh, dhe fasadash.",
     cities: ["Shkodër", "Tiranë"], categories: ["painter"],
-    rating: 4.5, reviewCount: 19, jobsCompleted: 34, startsAt: 2000, verified: true, idUploaded: true,
+    rating: 4.5, reviewCount: 19, jobsCompleted: 34, startsAt: 2000, verified: true,
   },
   {
     id: "w6", userId: "u6", user: mockUsers[5], bio: "Pastruese me përvojë në hotel dhe ambiente rezidenciale. Organizim dhe pastrim.",
     cities: ["Elbasan", "Tiranë"], categories: ["cleaner"],
-    rating: 4.9, reviewCount: 63, jobsCompleted: 150, startsAt: 1500, verified: true, idUploaded: true,
+    rating: 4.9, reviewCount: 63, jobsCompleted: 150, startsAt: 1500, verified: true,
   },
   {
     id: "w7", userId: "u7", user: mockUsers[6], bio: "Elektricist dhe hidraulik. Punoj në Korçë dhe rrethinë. Çmime konkurruese.",
     cities: ["Korçë", "Pogradec"], categories: ["electrician", "plumber"],
-    rating: 4.4, reviewCount: 15, jobsCompleted: 22, startsAt: 2000, verified: false, idUploaded: false,
+    rating: 4.4, reviewCount: 15, jobsCompleted: 22, startsAt: 2000, verified: false,
   },
 ];
 
@@ -75,21 +75,29 @@ export const mockJobs: Job[] = [
   },
 ];
 
+const proposalWorker = (worker: Worker): ProposalWorker => ({
+  id: worker.id,
+  userId: worker.userId,
+  name: `${worker.user.firstName} ${worker.user.lastName}`,
+  rating: worker.rating,
+  reviewCount: worker.reviewCount,
+});
+
 export const mockProposals: Proposal[] = [
-  { id: "p1", jobId: "j1", workerId: "w1", worker: mockWorkers[0], message: "Jam i disponueshëm javën e ardhshme. Mund ta shof instaliimin dhe t'ju jap çmim fiks.", priceEstimate: 5000, status: "PENDING", createdAt: "2026-05-21T10:00:00Z" },
-  { id: "p2", jobId: "j1", workerId: "w7", worker: mockWorkers[6], message: "E bëj me çmim të mirë. Eksperiencë 10 vjet.", priceEstimate: 4000, status: "PENDING", createdAt: "2026-05-21T14:00:00Z" },
-  { id: "p3", jobId: "j2", workerId: "w3", worker: mockWorkers[2], message: "Pastrimi i thellë për apartament 2+1 zgjat rreth 4-5 orë.", priceEstimate: 3500, status: "PENDING", createdAt: "2026-05-19T10:00:00Z" },
+  { id: "p1", jobId: "j1", worker: proposalWorker(mockWorkers[0]), message: "Jam i disponueshëm javën e ardhshme. Mund ta shof instaliimin dhe t'ju jap çmim fiks.", priceEstimate: 5000, status: "PENDING", createdAt: "2026-05-21T10:00:00Z" },
+  { id: "p2", jobId: "j1", worker: proposalWorker(mockWorkers[6]), message: "E bëj me çmim të mirë. Eksperiencë 10 vjet.", priceEstimate: 4000, status: "PENDING", createdAt: "2026-05-21T14:00:00Z" },
+  { id: "p3", jobId: "j2", worker: proposalWorker(mockWorkers[2]), message: "Pastrimi i thellë për apartament 2+1 zgjat rreth 4-5 orë.", priceEstimate: 3500, status: "PENDING", createdAt: "2026-05-19T10:00:00Z" },
 ];
 
 export const mockReviews: Review[] = [
-  { id: "r1", workerId: "w1", clientId: "c1", client: mockUsers[7], rating: 5, comment: "Punë e shkëlqyer! Shumë profesional.", createdAt: "2026-04-15T10:00:00Z" },
-  { id: "r2", workerId: "w1", clientId: "c1", client: mockUsers[7], rating: 4, comment: "I mirë, por u vonua pak.", createdAt: "2026-03-10T10:00:00Z" },
-  { id: "r3", workerId: "w3", clientId: "c1", client: mockUsers[7], rating: 5, comment: "Apartamenti shkëlqente pastër! Faleminderit Mira.", createdAt: "2026-05-01T10:00:00Z" },
+  { id: "r1", workerId: "w1", client: mockUsers[7], rating: 5, comment: "Punë e shkëlqyer! Shumë profesional.", createdAt: "2026-04-15T10:00:00Z" },
+  { id: "r2", workerId: "w1", client: mockUsers[7], rating: 4, comment: "I mirë, por u vonua pak.", createdAt: "2026-03-10T10:00:00Z" },
+  { id: "r3", workerId: "w3", client: mockUsers[7], rating: 5, comment: "Apartamenti shkëlqente pastër! Faleminderit Mira.", createdAt: "2026-05-01T10:00:00Z" },
 ];
 
 export const mockConversations: Conversation[] = [
-  { id: "conv1", otherUser: mockUsers[0], lastMessage: "Po, jam i disponueshëm nesër.", lastMessageAt: "2026-05-22T15:30:00Z", unreadCount: 1 },
-  { id: "conv2", otherUser: mockUsers[2], lastMessage: "Faleminderit për punën!", lastMessageAt: "2026-05-20T10:00:00Z", unreadCount: 0 },
+  { otherUser: mockUsers[0], lastMessage: "Po, jam i disponueshëm nesër.", lastMessageAt: "2026-05-22T15:30:00Z", unreadCount: 1 },
+  { otherUser: mockUsers[2], lastMessage: "Faleminderit për punën!", lastMessageAt: "2026-05-20T10:00:00Z", unreadCount: 0 },
 ];
 
 export const mockMessages: Message[] = [
@@ -99,8 +107,8 @@ export const mockMessages: Message[] = [
 ];
 
 export const mockNotifications: Notification[] = [
-  { id: "n1", userId: "c1", title: "New proposal", body: "Andi Kola submitted a proposal for your job.", isRead: false, createdAt: "2026-05-22T10:00:00Z" },
-  { id: "n2", userId: "c1", title: "Message received", body: "You have a new message from Mira Hoxha.", isRead: true, createdAt: "2026-05-20T10:00:00Z" },
+  { id: "n1", userId: "c1", type: "NEW_PROPOSAL", title: "New proposal", body: "Andi Kola submitted a proposal for your job.", isRead: false, createdAt: "2026-05-22T10:00:00Z" },
+  { id: "n2", userId: "c1", type: "NEW_MESSAGE", title: "Message received", body: "You have a new message from Mira Hoxha.", isRead: true, createdAt: "2026-05-20T10:00:00Z" },
 ];
 
 export const mockLogin = (email: string, _password: string): AuthResponse | null => {

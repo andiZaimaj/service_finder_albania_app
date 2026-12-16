@@ -1,6 +1,14 @@
 import { create } from "zustand";
 import type { User } from "@/types/api";
-import { saveTokens, clearTokens, getAccessToken, getRefreshToken } from "@/lib/secureStorage";
+import { queryClient } from "@/lib/queryClient";
+import {
+  saveTokens,
+  saveUser,
+  clearSession,
+  getAccessToken,
+  getRefreshToken,
+  getUser,
+} from "@/lib/secureStorage";
 
 interface AuthState {
   accessToken: string | null;
@@ -28,18 +36,20 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
   isGuest: false,
 
   login: async (accessToken, refreshToken, user) => {
-    await saveTokens(accessToken, refreshToken);
+    await Promise.all([saveTokens(accessToken, refreshToken), saveUser(user)]);
     set({ accessToken, refreshToken, user, isGuest: false });
   },
 
   logout: async () => {
-    await clearTokens();
+    await clearSession();
     set({
       accessToken: null,
       refreshToken: null,
       user: null,
       isGuest: false,
     });
+    // The next person to sign in on this phone must not see cached data.
+    queryClient.clear();
   },
 
   setTokens: async (accessToken, refreshToken) => {
@@ -55,12 +65,13 @@ export const useAuthStore = create<AuthState & AuthActions>((set) => ({
 
   loadStoredAuth: async () => {
     try {
-      const [accessToken, refreshToken] = await Promise.all([
+      const [accessToken, refreshToken, user] = await Promise.all([
         getAccessToken(),
         getRefreshToken(),
+        getUser(),
       ]);
-      if (accessToken && refreshToken) {
-        set({ accessToken, refreshToken });
+      if (accessToken && refreshToken && user) {
+        set({ accessToken, refreshToken, user });
       }
     } finally {
       set({ isLoading: false });

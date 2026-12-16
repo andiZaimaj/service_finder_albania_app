@@ -1,12 +1,12 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 import { router } from "expo-router";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Avatar } from "@/components/ui/Avatar";
 import { PillButton } from "@/components/ui/PillButton";
 import { Chip } from "@/components/ui/Chip";
-import { LogOutIcon, CameraIcon, BriefcaseIcon } from "@/components/ui/SvgIcons";
+import { LogOutIcon, BriefcaseIcon, CheckIcon, SendIcon, UserIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { getFullName } from "@/lib/utils";
 import { Fonts } from "@/constants/typography";
@@ -14,6 +14,25 @@ import { useAuthStore } from "@/store/authStore";
 import { useLanguageStore } from "@/store/languageStore";
 import { useLogout } from "@/hooks/useAuth";
 import i18n from "@/lib/i18n";
+
+interface MenuRowProps {
+  icon: React.ReactNode;
+  title: string;
+  onPress: () => void;
+}
+
+function MenuRow({ icon, title, onPress }: MenuRowProps) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
+      <GlassCard>
+        <View style={styles.actionRow}>
+          {icon}
+          <Text style={styles.actionText}>{title}</Text>
+        </View>
+      </GlassCard>
+    </TouchableOpacity>
+  );
+}
 
 export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
@@ -26,7 +45,7 @@ export default function ProfileScreen() {
       <AppBackground>
         <View style={styles.guestContainer}>
           <Text style={styles.guestTitle}>{i18n.t("profile.title")}</Text>
-          <Text style={styles.guestMessage}>Sign in to manage your profile</Text>
+          <Text style={styles.guestMessage}>{i18n.t("profile.signInPrompt")}</Text>
           <PillButton
             title={i18n.t("welcome.signIn")}
             onPress={() => router.push("/(auth)/login")}
@@ -61,7 +80,7 @@ export default function ProfileScreen() {
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{getFullName(user)}</Text>
               <Chip
-                label={user.role}
+                label={i18n.t(isWorker ? "register.worker" : "register.client")}
                 active
                 variant={isWorker ? "sage" : "sand"}
               />
@@ -70,39 +89,45 @@ export default function ProfileScreen() {
         </GlassCard>
 
         <GlassCard>
-          <Text style={styles.sectionLabel}>{i18n.t("profile.editProfile")}</Text>
+          <Text style={styles.sectionLabel}>{i18n.t("profile.account")}</Text>
           <View style={styles.infoGrid}>
             <View style={styles.infoItem}>
               <Text style={styles.infoLabel}>Email</Text>
               <Text style={styles.infoValue}>{user.email}</Text>
             </View>
-            <View style={styles.infoItem}>
-              <Text style={styles.infoLabel}>Phone</Text>
-              <Text style={styles.infoValue}>{user.phone}</Text>
-            </View>
+            {user.phone && (
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>{i18n.t("profile.phone")}</Text>
+                <Text style={styles.infoValue}>{user.phone}</Text>
+              </View>
+            )}
           </View>
         </GlassCard>
 
-        {isWorker && (
+        {isWorker ? (
           <>
-            <TouchableOpacity onPress={() => {}} activeOpacity={0.8}>
-              <GlassCard>
-                <View style={styles.actionRow}>
-                  <CameraIcon color={Colors.sage} />
-                  <Text style={styles.actionText}>{i18n.t("profile.uploadId")}</Text>
-                </View>
-              </GlassCard>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => router.push("/subscription/")} activeOpacity={0.8}>
-              <GlassCard>
-                <View style={styles.actionRow}>
-                  <BriefcaseIcon color={Colors.sage} />
-                  <Text style={styles.actionText}>{i18n.t("profile.mySubscription")}</Text>
-                </View>
-              </GlassCard>
-            </TouchableOpacity>
+            <MenuRow
+              icon={<UserIcon color={Colors.sage} />}
+              title={i18n.t("profile.editProfile")}
+              onPress={() => router.push("/profile/edit")}
+            />
+            <MenuRow
+              icon={<SendIcon color={Colors.sage} />}
+              title={i18n.t("profile.myProposals")}
+              onPress={() => router.push("/job/my-proposals")}
+            />
+            <MenuRow
+              icon={<CheckIcon color={Colors.sage} />}
+              title={i18n.t("profile.mySubscription")}
+              onPress={() => router.push("/subscription/")}
+            />
           </>
+        ) : (
+          <MenuRow
+            icon={<BriefcaseIcon color={Colors.sage} />}
+            title={i18n.t("jobs.myJobs")}
+            onPress={() => router.push("/job/my-jobs")}
+          />
         )}
 
         <GlassCard>
@@ -144,6 +169,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   profileInfo: {
+    alignItems: "flex-start",
     gap: 8,
   },
   profileName: {

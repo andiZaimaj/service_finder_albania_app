@@ -12,12 +12,12 @@ import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { CATEGORIES } from "@/constants/categories";
 import { CITIES } from "@/constants/cities";
-import { useLanguageStore } from "@/store/languageStore";
 import { useCreateJob } from "@/hooks/useJobs";
+import { getErrorMessage } from "@/lib/api/errors";
+import { getCategoryLabel } from "@/lib/utils";
 import i18n from "@/lib/i18n";
 
 export default function CreateJobScreen() {
-  const locale = useLanguageStore((s) => s.locale);
   const createMutation = useCreateJob();
 
   const [title, setTitle] = useState("");
@@ -25,12 +25,16 @@ export default function CreateJobScreen() {
   const [category, setCategory] = useState("");
   const [city, setCity] = useState("");
 
+  // Same minimums the API enforces.
+  const isTitleShort = title.trim().length < 3;
+  const isDescriptionShort = description.trim().length < 10;
+  const canSubmit = !isTitleShort && !isDescriptionShort && !!category && !!city;
+
   const handleCreate = () => {
-    if (!title || !description || !category || !city) return;
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    if (!canSubmit) return;
     createMutation.mutate(
-      { title, description, category, city, expiresAt },
-      { onSuccess: () => router.back() }
+      { title: title.trim(), description: description.trim(), category, city },
+      { onSuccess: () => router.dismissTo("/job/my-jobs") }
     );
   };
 
@@ -60,12 +64,14 @@ export default function CreateJobScreen() {
                 placeholder={i18n.t("jobs.title")}
                 value={title}
                 onChangeText={setTitle}
+                error={title && isTitleShort ? i18n.t("jobs.titleHint") : undefined}
               />
               <Field
                 label={i18n.t("jobs.description")}
                 placeholder={i18n.t("jobs.description")}
                 value={description}
                 onChangeText={setDescription}
+                error={description && isDescriptionShort ? i18n.t("jobs.descriptionHint") : undefined}
                 multiline
                 numberOfLines={5}
                 style={{ minHeight: 100, textAlignVertical: "top" }}
@@ -77,7 +83,7 @@ export default function CreateJobScreen() {
                   {CATEGORIES.map((cat) => (
                     <Chip
                       key={cat.key}
-                      label={locale === "sq" ? cat.labelSq : cat.labelEn}
+                      label={getCategoryLabel(cat.key)}
                       active={category === cat.key}
                       onPress={() => setCategory(cat.key)}
                     />
@@ -88,7 +94,7 @@ export default function CreateJobScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionLabel}>{i18n.t("jobs.city")}</Text>
                 <View style={styles.chipGroup}>
-                  {CITIES.slice(0, 6).map((c) => (
+                  {CITIES.map((c) => (
                     <Chip
                       key={c}
                       label={c}
@@ -104,8 +110,12 @@ export default function CreateJobScreen() {
                 title={i18n.t("jobs.submit")}
                 onPress={handleCreate}
                 loading={createMutation.isPending}
-                disabled={!title || !description || !category || !city}
+                disabled={!canSubmit}
               />
+
+              {createMutation.isError && (
+                <Text style={styles.errorText}>{getErrorMessage(createMutation.error)}</Text>
+              )}
             </View>
           </GlassCard>
 
@@ -140,6 +150,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     color: Colors.ink2,
     marginLeft: 4,
+  },
+  errorText: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.error,
+    textAlign: "center",
   },
   chipGroup: {
     flexDirection: "row",

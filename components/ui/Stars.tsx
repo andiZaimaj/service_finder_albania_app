@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { Pressable, View, StyleSheet } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Colors } from "@/constants/colors";
 
@@ -22,16 +22,20 @@ export function Stars({ rating, size = 16, interactive = false, onRate }: StarsP
   return (
     <View style={styles.container}>
       {[1, 2, 3, 4, 5].map((star) => (
-        <View
+        <Pressable
           key={star}
-          onTouchEnd={interactive && onRate ? () => onRate(star) : undefined}
+          disabled={!interactive}
+          onPress={() => onRate?.(star)}
+          // Read-only stars let taps through to the card around them.
+          pointerEvents={interactive ? "auto" : "none"}
+          accessibilityLabel={interactive ? `${star} / 5` : undefined}
         >
           <StarIcon
             filled={star <= Math.round(rating)}
             size={size}
             color={Colors.sage}
           />
-        </View>
+        </Pressable>
       ))}
     </View>
   );

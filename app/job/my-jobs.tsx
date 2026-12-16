@@ -5,15 +5,19 @@ import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
+import { ListStatus } from "@/components/ui/ListStatus";
 import { PillButton } from "@/components/ui/PillButton";
 import { ChevronLeftIcon, PlusIcon, MapPinIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useMyJobs } from "@/hooks/useJobs";
+import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
+import { getStatusLabel } from "@/lib/utils";
 import i18n from "@/lib/i18n";
 
 export default function MyJobsScreen() {
-  const { data: jobs, isLoading, refetch, isRefetching } = useMyJobs();
+  const { data: jobs, isLoading, error, refetch, isRefetching } = useMyJobs();
+  useRefreshOnFocus(refetch);
 
   return (
     <AppBackground>
@@ -46,13 +50,13 @@ export default function MyJobsScreen() {
                   </View>
                   <View style={styles.jobRight}>
                     <Chip
-                      label={item.status}
+                      label={getStatusLabel(item.status)}
                       active
                       variant={item.status === "OPEN" ? "sage" : "sand"}
                     />
                     {item.proposalCount != null && (
                       <Text style={styles.proposalCount}>
-                        {item.proposalCount} {i18n.t("jobs.proposals").toLowerCase()}
+                        {i18n.t("jobs.proposalCount", { count: item.proposalCount })}
                       </Text>
                     )}
                   </View>
@@ -66,11 +70,12 @@ export default function MyJobsScreen() {
             <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.sage} />
           }
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>
-                {isLoading ? i18n.t("common.loading") : i18n.t("jobs.noJobs")}
-              </Text>
-            </View>
+            <ListStatus
+              isLoading={isLoading}
+              error={error}
+              onRetry={refetch}
+              emptyText={i18n.t("jobs.noJobs")}
+            />
           }
         />
 
@@ -97,7 +102,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   headerTitle: { fontSize: 20, fontFamily: Fonts.display, color: Colors.ink },
-  list: { paddingHorizontal: 20 },
+  // Leaves room for the button floating over the end of the list.
+  list: { paddingHorizontal: 20, paddingBottom: 100 },
   cardWrapper: { marginBottom: 12 },
   jobRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   jobInfo: { flex: 1, gap: 4 },
@@ -106,8 +112,6 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, fontFamily: Fonts.body, color: Colors.inkMute },
   jobRight: { alignItems: "flex-end", gap: 6 },
   proposalCount: { fontSize: 12, fontFamily: Fonts.body, color: Colors.inkSoft },
-  empty: { alignItems: "center", paddingTop: 60 },
-  emptyText: { fontSize: 14, fontFamily: Fonts.body, color: Colors.inkMute },
   fab: {
     position: "absolute",
     bottom: 30,

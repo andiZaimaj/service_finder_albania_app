@@ -1,8 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet, FlatList, RefreshControl } from "react-native";
-import { router } from "expo-router";
+import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from "react-native";
+import { router, type Href } from "expo-router";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { ListStatus } from "@/components/ui/ListStatus";
 import { PillButton } from "@/components/ui/PillButton";
 import { IconButton } from "@/components/ui/IconButton";
 import { ChevronLeftIcon, BellIcon } from "@/components/ui/SvgIcons";
@@ -11,8 +12,14 @@ import { Fonts } from "@/constants/typography";
 import { useNotifications, useMarkAllRead } from "@/hooks/useNotifications";
 import i18n from "@/lib/i18n";
 
+// The API does not say which job a notification is about, so open the matching list.
+const NOTIFICATION_LINKS: Record<string, Href> = {
+  NEW_JOB: "/job/browse",
+  JOB_EXPIRED: "/job/my-jobs",
+};
+
 export default function NotificationsScreen() {
-  const { data: notifications, isLoading, refetch, isRefetching } = useNotifications();
+  const { data: notifications, isLoading, error, refetch, isRefetching } = useNotifications();
   const markAllMutation = useMarkAllRead();
 
   const hasUnread = notifications?.some((n: { isRead: boolean }) => !n.isRead);
@@ -44,7 +51,12 @@ export default function NotificationsScreen() {
           data={notifications || []}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <View style={styles.cardWrapper}>
+            <TouchableOpacity
+              style={styles.cardWrapper}
+              activeOpacity={0.85}
+              disabled={!NOTIFICATION_LINKS[item.type]}
+              onPress={() => router.push(NOTIFICATION_LINKS[item.type])}
+            >
               <GlassCard>
                 <View style={styles.notifRow}>
                   {!item.isRead && <View style={styles.unreadDot} />}
@@ -57,7 +69,7 @@ export default function NotificationsScreen() {
                   </View>
                 </View>
               </GlassCard>
-            </View>
+            </TouchableOpacity>
           )}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -65,12 +77,13 @@ export default function NotificationsScreen() {
             <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.sage} />
           }
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <BellIcon size={48} color={Colors.sageSoft} />
-              <Text style={styles.emptyText}>
-                {isLoading ? i18n.t("common.loading") : i18n.t("notifications.noNotifications")}
-              </Text>
-            </View>
+            <ListStatus
+              isLoading={isLoading}
+              error={error}
+              onRetry={refetch}
+              emptyText={i18n.t("notifications.noNotifications")}
+              icon={<BellIcon size={48} color={Colors.sageSoft} />}
+            />
           }
         />
       </View>
@@ -103,6 +116,4 @@ const styles = StyleSheet.create({
   notifTitle: { fontSize: 14, fontFamily: Fonts.bodySemibold, color: Colors.ink },
   notifBody: { fontSize: 13, fontFamily: Fonts.body, color: Colors.ink2, lineHeight: 19 },
   notifTime: { fontSize: 11, fontFamily: Fonts.body, color: Colors.inkMute, marginTop: 4 },
-  empty: { alignItems: "center", paddingTop: 80, gap: 16 },
-  emptyText: { fontSize: 15, fontFamily: Fonts.body, color: Colors.inkMute },
 });

@@ -42,27 +42,35 @@ export function useJobProposals(jobId: string) {
   });
 }
 
+export function useMyProposals() {
+  return useQuery({
+    queryKey: ["myProposals"],
+    queryFn: proposalsApi.getMyProposals,
+  });
+}
+
 export function useSubmitProposal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { jobId: string; message: string; priceEstimate: number }) =>
-      proposalsApi.submitProposal(data.jobId, {
-        message: data.message,
-        priceEstimate: data.priceEstimate,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["browseJobs"] });
+    mutationFn: ({ jobId, ...data }: { jobId: string; message: string; priceEstimate: number }) =>
+      proposalsApi.submitProposal(jobId, data),
+    onSuccess: (_, { jobId }) => {
+      queryClient.invalidateQueries({ queryKey: ["job", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["myProposals"] });
     },
   });
 }
 
-export function useUpdateProposalStatus() {
+export function useUpdateProposalStatus(jobId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: { proposalId: string; status: "ACCEPTED" | "REJECTED" }) =>
       proposalsApi.updateProposalStatus(data.proposalId, data.status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["proposals"] });
+      // Accepting also closes the job and rejects the other proposals.
+      queryClient.invalidateQueries({ queryKey: ["proposals", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["job", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["myJobs"] });
     },
   });
 }

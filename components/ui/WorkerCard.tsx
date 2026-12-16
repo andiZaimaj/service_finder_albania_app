@@ -7,8 +7,8 @@ import { Stars } from "./Stars";
 import { Chip } from "./Chip";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
-import { CATEGORIES } from "@/constants/categories";
-import { getFullName } from "@/lib/utils";
+import { formatPrice, getCategoryLabel, getFullName } from "@/lib/utils";
+import i18n from "@/lib/i18n";
 import type { Worker } from "@/types/api";
 import { useLanguageStore } from "@/store/languageStore";
 
@@ -17,12 +17,13 @@ interface WorkerCardProps {
 }
 
 export function WorkerCard({ worker }: WorkerCardProps) {
-  const locale = useLanguageStore((s) => s.locale);
+  // Re-render the labels when the language changes.
+  useLanguageStore((s) => s.locale);
 
-  const categoryLabel = (key: string) => {
-    const cat = CATEGORIES.find((c) => c.key === key);
-    return cat ? (locale === "sq" ? cat.labelSq : cat.labelEn) : key;
-  };
+  const summary = [worker.categories.map(getCategoryLabel).join(", "), worker.cities.join(", ")]
+    .filter(Boolean)
+    .join(" · ");
+  const isTopRated = worker.rating >= 4.7;
 
   return (
     <TouchableOpacity
@@ -34,32 +35,30 @@ export function WorkerCard({ worker }: WorkerCardProps) {
           <Avatar name={getFullName(worker.user)} size={52} />
           <View style={styles.info}>
             <Text style={styles.name}>{getFullName(worker.user)}</Text>
-            <View style={styles.meta}>
-              <Text style={styles.metaText}>
-                {worker.categories.map(categoryLabel).join(", ")}
-              </Text>
-              <Text style={styles.dot}>·</Text>
-              <Text style={styles.metaText}>{worker.cities[0]}</Text>
-            </View>
-            <View style={styles.ratingRow}>
-              <Stars rating={worker.rating} size={14} />
-              <Text style={styles.ratingText}>{worker.rating.toFixed(1)}</Text>
-              <Text style={styles.reviewCount}>({worker.reviewCount})</Text>
-            </View>
+            {summary !== "" && <Text style={styles.metaText}>{summary}</Text>}
+            {worker.reviewCount > 0 ? (
+              <View style={styles.ratingRow}>
+                <Stars rating={worker.rating} size={14} />
+                <Text style={styles.ratingText}>{worker.rating.toFixed(1)}</Text>
+                <Text style={styles.reviewCount}>({worker.reviewCount})</Text>
+              </View>
+            ) : (
+              <Text style={styles.reviewCount}>{i18n.t("worker.noReviews")}</Text>
+            )}
           </View>
         </View>
 
-        <View style={styles.footer}>
-          <View style={styles.chips}>
-            {worker.verified && <Chip label="Verified" variant="sage" active />}
-            {worker.rating >= 4.7 && <Chip label="Top Rated" variant="sand" active />}
+        {(worker.verified || isTopRated || worker.startsAt != null) && (
+          <View style={styles.footer}>
+            <View style={styles.chips}>
+              {worker.verified && <Chip label={i18n.t("worker.verified")} variant="sage" active />}
+              {isTopRated && <Chip label={i18n.t("worker.topRated")} variant="sand" active />}
+            </View>
+            {worker.startsAt != null && (
+              <Text style={styles.price}>{formatPrice(worker.startsAt)}</Text>
+            )}
           </View>
-          {worker.startsAt != null && (
-            <Text style={styles.price}>
-              {worker.startsAt.toLocaleString()} L
-            </Text>
-          )}
-        </View>
+        )}
       </GlassCard>
     </TouchableOpacity>
   );
@@ -79,19 +78,10 @@ const styles = StyleSheet.create({
     color: Colors.ink,
     fontFamily: Fonts.bodySemibold,
   },
-  meta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
   metaText: {
     fontSize: 13,
     color: Colors.inkSoft,
     fontFamily: Fonts.body,
-  },
-  dot: {
-    fontSize: 13,
-    color: Colors.inkMute,
   },
   ratingRow: {
     flexDirection: "row",

@@ -10,21 +10,22 @@ export interface User {
   createdAt?: string;
 }
 
+/** The part of a user the API shows to other people. */
+export type PublicUser = Pick<User, "id" | "firstName" | "lastName" | "phone">;
+
 export interface Worker {
   id: string;
   userId: string;
-  user: User;
+  user: PublicUser;
   bio: string;
   businessName?: string;
   cities: string[];
   categories: string[];
   rating: number;
   reviewCount: number;
-  jobsCompleted: number;
+  jobsCompleted?: number;
   startsAt?: number;
   verified: boolean;
-  idUploaded: boolean;
-  subscription?: Subscription;
 }
 
 export type JobStatus = "OPEN" | "CLOSED" | "EXPIRED";
@@ -38,18 +39,28 @@ export interface Job {
   status: JobStatus;
   expiresAt: string;
   clientId: string;
-  client?: User;
+  client?: PublicUser;
   proposalCount?: number;
+  /** Only on the job detail. A worker gets just their own proposal here. */
+  proposals?: Proposal[];
   createdAt: string;
 }
 
 export type ProposalStatus = "PENDING" | "ACCEPTED" | "REJECTED";
 
+export interface ProposalWorker {
+  id: string;
+  userId: string;
+  name: string;
+  rating: number;
+  reviewCount: number;
+}
+
 export interface Proposal {
   id: string;
   jobId: string;
-  workerId: string;
-  worker?: Worker;
+  worker?: ProposalWorker;
+  job?: Job;
   message: string;
   priceEstimate: number;
   status: ProposalStatus;
@@ -59,8 +70,7 @@ export interface Proposal {
 export interface Review {
   id: string;
   workerId: string;
-  clientId: string;
-  client?: User;
+  client?: Pick<User, "firstName" | "lastName">;
   rating: number;
   comment?: string;
   createdAt: string;
@@ -77,8 +87,7 @@ export interface Message {
 }
 
 export interface Conversation {
-  id: string;
-  otherUser: User;
+  otherUser: PublicUser;
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;
@@ -87,6 +96,7 @@ export interface Conversation {
 export interface Notification {
   id: string;
   userId: string;
+  type: string;
   title: string;
   body: string;
   isRead: boolean;
@@ -94,14 +104,10 @@ export interface Notification {
 }
 
 export type SubscriptionTier = "BASIC" | "PRO";
-export type SubscriptionStatus = "ACTIVE" | "CANCELLED" | "EXPIRED";
 
 export interface Subscription {
-  id: string;
-  workerId: string;
   tier: SubscriptionTier;
-  status: SubscriptionStatus;
-  currentPeriodEnd: string;
+  currentPeriodEnd?: string;
 }
 
 export interface AuthResponse {
@@ -110,9 +116,11 @@ export interface AuthResponse {
   user: User;
 }
 
-export interface PaginatedResponse<T> {
-  data: T[];
+/** Shape of every paged list the API returns. */
+export interface Paginated<T> {
+  items: T[];
   total: number;
   page: number;
   limit: number;
+  totalPages: number;
 }

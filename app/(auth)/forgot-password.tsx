@@ -9,6 +9,7 @@ import { ChevronLeftIcon, MailIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useForgotPassword } from "@/hooks/useAuth";
+import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
 export default function ForgotPasswordScreen() {
@@ -43,15 +44,18 @@ export default function ForgotPasswordScreen() {
 
             <PillButton
               title={i18n.t("forgotPassword.send")}
-              onPress={() => mutation.mutate(email)}
+              onPress={() => mutation.mutate(email.trim())}
               loading={mutation.isPending}
               disabled={!email}
             />
 
             {mutation.isSuccess && (
               <Text style={styles.successText}>
-                Check your email for the reset link.
+                {i18n.t("forgotPassword.sent")}
               </Text>
+            )}
+            {mutation.isError && (
+              <Text style={styles.errorText}>{getErrorMessage(mutation.error)}</Text>
             )}
           </View>
 
@@ -95,6 +99,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: Fonts.bodyMedium,
     color: Colors.success,
+    textAlign: "center",
+  },
+  errorText: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.error,
     textAlign: "center",
   },
   backLink: {

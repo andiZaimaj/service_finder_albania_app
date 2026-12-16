@@ -1,8 +1,10 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import type { User } from "@/types/api";
 
 const ACCESS_TOKEN_KEY = "sf_access_token";
 const REFRESH_TOKEN_KEY = "sf_refresh_token";
+const USER_KEY = "sf_user";
 
 async function setItem(key: string, value: string): Promise<void> {
   const strValue = typeof value === "string" ? value : JSON.stringify(value);
@@ -44,9 +46,19 @@ export async function getRefreshToken(): Promise<string | null> {
   return getItem(REFRESH_TOKEN_KEY);
 }
 
-export async function clearTokens(): Promise<void> {
+export async function saveUser(user: User): Promise<void> {
+  await setItem(USER_KEY, JSON.stringify(user));
+}
+
+export async function getUser(): Promise<User | null> {
+  const raw = await getItem(USER_KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function clearSession(): Promise<void> {
   await Promise.all([
     deleteItem(ACCESS_TOKEN_KEY),
     deleteItem(REFRESH_TOKEN_KEY),
+    deleteItem(USER_KEY),
   ]);
 }

@@ -9,30 +9,45 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBackground } from "@/components/ui/AppBackground";
-import { GlassCard } from "@/components/ui/GlassCard";
 import { Field } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
+import { ListStatus } from "@/components/ui/ListStatus";
 import { ChevronLeftIcon, SendIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useAuthStore } from "@/store/authStore";
-import { useMessages, useSendMessage } from "@/hooks/useMessages";
+import { useMarkAsRead, useMessages, useSendMessage } from "@/hooks/useMessages";
+import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import type { FlatList as FlatListType } from "react-native";
 
 export default function ConversationScreen() {
-  const { userId } = useLocalSearchParams<{ userId: string }>();
+  const { userId, name } = useLocalSearchParams<{ userId: string; name?: string }>();
   const currentUser = useAuthStore((s) => s.user);
-  const { data: messages } = useMessages(userId);
+  const insets = useSafeAreaInsets();
+  const { data: messages, isLoading, error, refetch } = useMessages(userId);
   const sendMutation = useSendMessage();
+  const { mutate: markAsRead } = useMarkAsRead();
   const [text, setText] = useState("");
   const flatListRef = useRef<FlatListType>(null);
 
+  const hasUnread = !!messages?.some((m) => m.senderId === userId && !m.isRead);
+
+  useEffect(() => {
+    if (hasUnread) markAsRead(userId);
+  }, [hasUnread, markAsRead, userId]);
+
   const handleSend = () => {
-    if (!text.trim()) return;
-    sendMutation.mutate({ receiverId: userId, content: text.trim() });
+    const content = text.trim();
+    if (!content) return;
     setText("");
+    sendMutation.mutate(
+      { receiverId: userId, content },
+      // Give the text back so a failed message is not lost.
+      { onError: () => setText((current) => current || content) }
+    );
   };
 
   const sortedMessages = [...(messages || [])].sort(
@@ -44,13 +59,14 @@ export default function ConversationScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.flex}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
           <IconButton onPress={() => router.back()}>
             <ChevronLeftIcon />
           </IconButton>
-          <Text style={styles.headerTitle}>{i18n.t("inbox.title")}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {name || i18n.t("inbox.title")}
+          </Text>
           <View style={{ width: 44 }} />
         </View>
 
@@ -85,13 +101,19 @@ export default function ConversationScreen() {
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>Start a conversation</Text>
-            </View>
+            <ListStatus
+              isLoading={isLoading}
+              error={error}
+              onRetry={refetch}
+              emptyText={i18n.t("inbox.startConversation")}
+            />
           }
         />
 
         <View style={styles.inputContainer}>
+          {sendMutation.isError && (
+            <Text style={styles.errorText}>{getErrorMessage(sendMutation.error)}</Text>
+          )}
           <View style={styles.inputRow}>
             <View style={styles.inputField}>
               <Field
@@ -123,7 +145,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingTop: 50,
     paddingBottom: 12,
   },
   headerTitle: { fontSize: 20, fontFamily: Fonts.display, color: Colors.ink },
@@ -159,6 +180,7 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.sand,
     backgroundColor: "rgba(244,236,219,0.5)",
   },
+  errorText: { fontSize: 12, fontFamily: Fonts.body, color: Colors.error, marginBottom: 8 },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   inputField: { flex: 1 },
   sendButton: {
@@ -169,6 +191,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 60 },
-  emptyText: { fontSize: 14, fontFamily: Fonts.body, color: Colors.inkMute },
 });
