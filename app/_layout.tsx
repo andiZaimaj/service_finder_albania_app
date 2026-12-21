@@ -24,6 +24,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const loadStoredAuth = useAuthStore((s) => s.loadStoredAuth);
   const isAuthLoading = useAuthStore((s) => s.isLoading);
+  const isAdmin = useAuthStore((s) => s.user?.role === "ADMIN");
   const loadLocale = useLanguageStore((s) => s.loadLocale);
   const isLocaleLoaded = useLanguageStore((s) => s.isLoaded);
   const loadSaved = useSavedStore((s) => s.loadSaved);
@@ -68,8 +69,9 @@ export default function RootLayout() {
             animation: "slide_from_right",
           }}
         >
-          <Stack.Screen name="(auth)" />
+          {/* The first screen is where people end up who may not open a guarded one. */}
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(auth)" />
           <Stack.Screen name="worker/[id]" />
           <Stack.Screen name="job/[id]" />
           <Stack.Screen name="job/create" />
@@ -82,6 +84,9 @@ export default function RootLayout() {
           <Stack.Screen name="subscription/index" />
           <Stack.Screen name="notifications/index" />
           <Stack.Screen name="messages/[userId]" />
+          <Stack.Protected guard={isAdmin}>
+            <Stack.Screen name="admin" />
+          </Stack.Protected>
           <Stack.Screen name="+not-found" />
         </Stack>
       </QueryClientProvider>

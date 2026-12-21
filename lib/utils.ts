@@ -16,6 +16,29 @@ export function getStatusLabel(status: JobStatus | ProposalStatus): string {
   return i18n.t(`status.${status}`);
 }
 
+/**
+ * Reads a price in lek as people type it: "1500", "1.500", "1 500", "1,500",
+ * "1500,50" or "1.500,50". Gives null when it is not clear what was meant,
+ * as in "1.5.0", so that nobody offers 1 L by mistake.
+ */
+export function parsePrice(text: string): number | null {
+  const compact = text.replace(/[\s'’]/g, "");
+  const cents = /^(.*)([.,])(\d{1,2})$/.exec(compact);
+  const whole = cents ? cents[1] : compact;
+  if (/^\d+$/.test(whole)) {
+    return Number(cents ? `${whole}.${cents[3]}` : whole);
+  }
+  // Thousands, marked with the one sign that the cents do not use.
+  const mark = /[.,]/.exec(whole)?.[0];
+  if (!mark || mark === cents?.[2]) return null;
+  const [first, ...thousands] = whole.split(mark);
+  if (!/^[1-9]\d{0,2}$/.test(first) || !thousands.every((group) => /^\d{3}$/.test(group))) {
+    return null;
+  }
+  const digits = first + thousands.join("");
+  return Number(cents ? `${digits}.${cents[3]}` : digits);
+}
+
 export function formatPrice(amount: number): string {
   return `${amount.toLocaleString()} L`;
 }

@@ -13,6 +13,9 @@ export interface User {
 /** The part of a user the API shows to other people. */
 export type PublicUser = Pick<User, "id" | "firstName" | "lastName" | "phone">;
 
+/** An uploaded ID waits for an admin to check it. */
+export type NationalIdStatus = "NONE" | "UPLOADED" | "VERIFIED";
+
 export interface Worker {
   id: string;
   userId: string;
@@ -26,6 +29,8 @@ export interface Worker {
   jobsCompleted?: number;
   startsAt?: number;
   verified: boolean;
+  /** Only on your own profile. */
+  nationalIdStatus?: NationalIdStatus;
 }
 
 export type JobStatus = "OPEN" | "CLOSED" | "EXPIRED";
@@ -93,20 +98,39 @@ export interface Conversation {
   unreadCount: number;
 }
 
+/** A link to a worker's ID, for admins. fileId names the file behind it. */
+export interface NationalIdLink {
+  url: string;
+  fileId: string;
+}
+
+export type IdRefusalReason = "UNREADABLE" | "WRONG_DOCUMENT" | "NAME_MISMATCH";
+
 export interface Notification {
   id: string;
   userId: string;
   type: string;
+  /** In English. The app says it in its own language from type and data. */
   title: string;
   body: string;
+  data: NotificationData;
   isRead: boolean;
   createdAt: string;
+}
+
+/** What differs between notifications of one type. */
+export interface NotificationData {
+  jobTitle?: string;
+  city?: string;
+  reason?: IdRefusalReason;
 }
 
 export type SubscriptionTier = "BASIC" | "PRO";
 
 export interface Subscription {
   tier: SubscriptionTier;
+  /** The last payment failed, so the plan gives no access until it goes through. */
+  isPaused: boolean;
   currentPeriodEnd?: string;
 }
 

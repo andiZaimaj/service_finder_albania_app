@@ -9,7 +9,13 @@ import type {
   Message,
   Notification,
   AuthResponse,
+  Paginated,
 } from "@/types/api";
+
+/** The sample lists are short enough to fit on one page. */
+export function mockPage<T>(items: T[]): Paginated<T> {
+  return { items, total: items.length, page: 1, limit: items.length, totalPages: 1 };
+}
 
 const mockUsers: User[] = [
   { id: "u1", email: "andi@example.com", firstName: "Andi", lastName: "Kola", phone: "+355691234567", role: "WORKER" },
@@ -20,13 +26,20 @@ const mockUsers: User[] = [
   { id: "u6", email: "besa@example.com", firstName: "Besa", lastName: "Lala", phone: "+355696234567", role: "WORKER" },
   { id: "u7", email: "drilon@example.com", firstName: "Drilon", lastName: "Aliaj", phone: "+355697234567", role: "WORKER" },
   { id: "c1", email: "client@example.com", firstName: "Test", lastName: "Client", phone: "+355698234567", role: "CLIENT" },
+  { id: "a1", email: "admin@example.com", firstName: "Admin", lastName: "Demo", role: "ADMIN" },
 ];
+
+export const mockIdPhoto =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="#CFE3DA"/><text x="40" y="160" font-size="40" fill="#1F2A26">SAMPLE ID</text></svg>'
+  );
 
 export const mockWorkers: Worker[] = [
   {
     id: "w1", userId: "u1", user: mockUsers[0], bio: "Elektricist me 15 vjet eksperiencë. Punoj me sisteme shtëpiake dhe industriale.",
     businessName: "Kola Elektrike", cities: ["Tiranë", "Durrës"], categories: ["electrician"],
-    rating: 4.9, reviewCount: 47, jobsCompleted: 89, startsAt: 3000, verified: true,
+    rating: 4.9, reviewCount: 47, jobsCompleted: 89, startsAt: 3000, verified: true, nationalIdStatus: "VERIFIED",
   },
   {
     id: "w2", userId: "u2", user: mockUsers[1], bio: "Hidraulik profesional. Riparime, instalime, mirëmbajtje tubacionesh.",
@@ -41,7 +54,7 @@ export const mockWorkers: Worker[] = [
   {
     id: "w4", userId: "u4", user: mockUsers[3], bio: "Mekanik me specializim në makina evropiane. Diagnostikim kompjuterik, riparime motorri.",
     businessName: "Auto Selmani", cities: ["Tiranë"], categories: ["mechanic"],
-    rating: 4.6, reviewCount: 28, jobsCompleted: 45, startsAt: 3500, verified: false,
+    rating: 4.6, reviewCount: 28, jobsCompleted: 45, startsAt: 3500, verified: false, nationalIdStatus: "UPLOADED",
   },
   {
     id: "w5", userId: "u5", user: mockUsers[4], bio: "Piktor dekorativ dhe industrial. Lyerje shtëpish, zyresh, dhe fasadash.",
@@ -107,8 +120,8 @@ export const mockMessages: Message[] = [
 ];
 
 export const mockNotifications: Notification[] = [
-  { id: "n1", userId: "c1", type: "NEW_PROPOSAL", title: "New proposal", body: "Andi Kola submitted a proposal for your job.", isRead: false, createdAt: "2026-05-22T10:00:00Z" },
-  { id: "n2", userId: "c1", type: "NEW_MESSAGE", title: "Message received", body: "You have a new message from Mira Hoxha.", isRead: true, createdAt: "2026-05-20T10:00:00Z" },
+  { id: "n1", userId: "u1", type: "NEW_JOB", title: "New job in your area", body: "\"Riparim instalimi elektrik\" was posted in Tiranë.", data: { jobTitle: "Riparim instalimi elektrik", city: "Tiranë" }, isRead: false, createdAt: "2026-05-22T10:00:00Z" },
+  { id: "n2", userId: "c1", type: "JOB_EXPIRED", title: "Job post expired", body: "Your job \"Pastrim apartamenti\" has expired and is no longer visible to workers.", data: { jobTitle: "Pastrim apartamenti" }, isRead: true, createdAt: "2026-05-20T10:00:00Z" },
 ];
 
 export const mockLogin = (email: string, _password: string): AuthResponse | null => {

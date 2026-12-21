@@ -1,14 +1,24 @@
+import type { ImagePickerAsset } from "expo-image-picker";
 import { apiClient } from "./client";
 import { getCategoryIds } from "./categories";
-import { mockWorkers, mockReviews } from "./mock";
-import type { Paginated, Review, Worker } from "@/types/api";
+import { mockPage, mockWorkers, mockReviews } from "./mock";
+import { matchesSearch } from "@/lib/utils";
+import type { NationalIdStatus, Paginated, Review, Worker } from "@/types/api";
 
 const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
 
 export interface WorkerFilters {
   category?: string;
   city?: string;
+  /** Words from the name, business, city or trade, in either language. */
+  search?: string;
 }
+
+/** The most ids the API accepts in one request. */
+const MAX_IDS = 100;
+
+/** Photos can take a while over a slow connection. */
+const UPLOAD_TIMEOUT = 1000 * 60 * 5;
 
 export interface WorkerProfileData {
   businessName: string;
@@ -34,19 +44,38 @@ function mapWorker(raw: any): Worker {
     rating: Number(raw.averageRating),
     reviewCount: raw.totalReviews,
     verified: raw.isIdVerified,
+    nationalIdStatus: raw.nationalIdStatus,
   };
 }
 
-export async function getWorkers(filters?: WorkerFilters): Promise<Worker[]> {
+export async function getWorkers(filters: WorkerFilters, page: number): Promise<Paginated<Worker>> {
   if (USE_MOCK) {
-    return mockWorkers.filter(
-      (w) =>
-        (!filters?.category || w.categories.includes(filters.category)) &&
-        (!filters?.city || w.cities.includes(filters.city))
+    return mockPage(
+      mockWorkers.filter(
+        (w) =>
+          (!filters.category || w.categories.includes(filters.category)) &&
+          (!filters.city || w.cities.includes(filters.city)) &&
+          (!filters.search || matchesSearch(w, filters.search))
+      )
     );
   }
-  const response = await apiClient.get<any[]>("/workers", { params: filters });
-  return response.data.map(mapWorker);
+  const response = await apiClient.get<Paginated<any>>("/workers", { params: { ...filters, page } });
+  return { ...response.data, items: response.data.items.map(mapWorker) };
+}
+
+export async function getWorkersByIds(ids: string[]): Promise<Worker[]> {
+  if (USE_MOCK) return mockWorkers.filter((w) => ids.includes(w.id));
+
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += MAX_IDS) batches.push(ids.slice(i, i + MAX_IDS));
+  const responses = await Promise.all(
+    batches.map((batch) =>
+      apiClient.get<Paginated<any>>("/workers", {
+        params: { ids: batch.join(","), limit: MAX_IDS },
+      })
+    )
+  );
+  return responses.flatMap((response) => response.data.items.map(mapWorker));
 }
 
 export async function getWorker(id: string): Promise<Worker> {
@@ -91,4 +120,26 @@ export async function updateMyWorkerProfile(data: WorkerProfileData): Promise<Wo
     categoryIds: await getCategoryIds(categories),
   });
   return mapWorker(response.data);
+}
+
+/** Sends a photo of your ID card. `onProgress` gets how much is sent, from 0 to 1. */
+export async function uploadNationalId(
+  photo: ImagePickerAsset,
+  onProgress: (sent: number) => void
+): Promise<NationalIdStatus> {
+  if (USE_MOCK) return "UPLOADED";
+  const form = new FormData();
+  // Browsers give a File. On a phone, React Native reads the photo from its address.
+  const file = photo.file ?? { uri: photo.uri, name: "id", type: photo.mimeType ?? "image/jpeg" };
+  form.append("file", file as Blob);
+  const response = await apiClient.post<{ nationalIdStatus: NationalIdStatus }>(
+    "/workers/me/upload-id",
+    form,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: UPLOAD_TIMEOUT,
+      onUploadProgress: (event) => onProgress(event.progress ?? 0),
+    }
+  );
+  return response.data.nationalIdStatus;
 }

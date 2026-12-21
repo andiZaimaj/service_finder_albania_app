@@ -8,16 +8,17 @@ import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useSavedStore } from "@/store/savedStore";
 import { useLanguageStore } from "@/store/languageStore";
-import { useWorkers } from "@/hooks/useWorkers";
+import { useSavedWorkers } from "@/hooks/useWorkers";
 import i18n from "@/lib/i18n";
 
 export default function SavedScreen() {
   const savedIds = useSavedStore((s) => s.savedWorkerIds);
-  const { data: allWorkers, isLoading, error, refetch } = useWorkers();
+  const { data: workers, isLoading, error, refetch } = useSavedWorkers(savedIds);
   // Re-render the labels when the language changes.
   useLanguageStore((s) => s.locale);
 
-  const savedWorkers = (allWorkers || []).filter((w: { id: string }) => savedIds.includes(w.id));
+  // Hides a worker right away when they are removed, before the list reloads.
+  const savedWorkers = (workers || []).filter((w) => savedIds.includes(w.id));
 
   return (
     <AppBackground>

@@ -18,9 +18,13 @@ export function AppBackground({ children, safeArea = true }: AppBackgroundProps)
       locations={[0, 0.5, 1]}
       style={styles.gradient}
     >
-      <View style={styles.blob1} />
-      <View style={styles.blob2} />
-      <View style={styles.blob3} />
+      {/* A layer of their own: on the web the screen could otherwise be pushed
+          sideways by the part of a blob that sticks out. */}
+      <View style={styles.blobs}>
+        <View style={styles.blob1} />
+        <View style={styles.blob2} />
+        <View style={styles.blob3} />
+      </View>
       <Container style={styles.container}>{children}</Container>
     </LinearGradient>
   );
@@ -33,6 +37,15 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+  },
+  blobs: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    overflow: "hidden",
+    pointerEvents: "none",
   },
   blob1: {
     position: "absolute",

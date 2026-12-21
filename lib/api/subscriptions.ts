@@ -3,13 +3,14 @@ import type { Subscription } from "@/types/api";
 
 const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
 
-/** The worker's paid plan, or null when they have none. */
+/** The worker's plan, or null when they have none. */
 export async function getMySubscription(): Promise<Subscription | null> {
   if (USE_MOCK) return null;
   const { data } = await apiClient.get<any>("/subscriptions/me");
   if (data.subscriptionTier !== "BASIC" && data.subscriptionTier !== "PRO") return null;
   return {
     tier: data.subscriptionTier,
+    isPaused: data.subscriptionStatus !== "ACTIVE",
     currentPeriodEnd: data.subscriptionExpiresAt ?? undefined,
   };
 }

@@ -11,6 +11,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { WorkerCard } from "@/components/ui/WorkerCard";
 import { Field } from "@/components/ui/Field";
 import { ListStatus } from "@/components/ui/ListStatus";
+import { LoadMoreStatus } from "@/components/ui/LoadMoreStatus";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import {
   SearchIcon,
@@ -29,6 +30,7 @@ import { CATEGORIES } from "@/constants/categories";
 import { CITIES } from "@/constants/cities";
 import { useAuthStore } from "@/store/authStore";
 import { useLanguageStore } from "@/store/languageStore";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import { useMySubscription } from "@/hooks/useSubscription";
 import { useMyWorkerProfile, useWorkers } from "@/hooks/useWorkers";
@@ -41,9 +43,11 @@ function WorkerDashboard() {
 
   const isProfileIncomplete =
     !!profile && (profile.categories.length === 0 || profile.cities.length === 0);
-  const planName = subscription
-    ? i18n.t(subscription.tier === "PRO" ? "subscription.pro" : "subscription.basic")
-    : i18n.t("subscription.noPlan");
+  let planName = i18n.t("subscription.noPlan");
+  if (subscription) {
+    planName = i18n.t(subscription.tier === "PRO" ? "subscription.pro" : "subscription.basic");
+    if (subscription.isPaused) planName += ` · ${i18n.t("subscription.paused")}`;
+  }
 
   return (
     <View style={styles.dashboardContainer}>
@@ -83,6 +87,18 @@ function WorkerDashboard() {
   );
 }
 
+function AdminActions() {
+  return (
+    <View style={styles.dashboardCards}>
+      <ActionCard
+        title={i18n.t("admin.checkIds")}
+        icon={<CheckIcon color={Colors.sage} />}
+        onPress={() => router.push("/admin/ids")}
+      />
+    </View>
+  );
+}
+
 function ClientActions() {
   return (
     <View style={styles.dashboardCards}>
@@ -110,18 +126,21 @@ export default function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
   const [selectedCity, setSelectedCity] = useState<string | undefined>();
 
-  const { data: workers, isLoading, error, refetch, isRefetching } = useWorkers(
-    { category: selectedCategory, city: selectedCity },
-    search
-  );
+  const searchTerm = useDebouncedValue(search.trim());
+  const workers = useWorkers({
+    category: selectedCategory,
+    city: selectedCity,
+    search: searchTerm || undefined,
+  });
 
   const isLoggedIn = !!user && !isGuest;
   const isWorker = user?.role === "WORKER";
+  const isAdmin = user?.role === "ADMIN";
 
   return (
     <AppBackground>
       <FlatList
-        data={workers || []}
+        data={workers.items}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={styles.cardWrapper}>
@@ -131,8 +150,13 @@ export default function HomeScreen() {
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.sage} />
+          <RefreshControl
+            refreshing={workers.isRefreshing}
+            onRefresh={workers.refetch}
+            tintColor={Colors.sage}
+          />
         }
+        onEndReached={workers.loadMore}
         ListHeaderComponent={
           <View style={styles.headerSection}>
             {/* Top bar */}
@@ -170,7 +194,8 @@ export default function HomeScreen() {
             </View>
 
             {/* Shortcuts for the signed-in role */}
-            {isLoggedIn && (isWorker ? <WorkerDashboard /> : <ClientActions />)}
+            {isLoggedIn &&
+              (isAdmin ? <AdminActions /> : isWorker ? <WorkerDashboard /> : <ClientActions />)}
 
             {/* Search */}
             <Field
@@ -178,6 +203,7 @@ export default function HomeScreen() {
               icon={<SearchIcon />}
               value={search}
               onChangeText={setSearch}
+              maxLength={100}
               returnKeyType="search"
             />
 
@@ -241,19 +267,28 @@ export default function HomeScreen() {
             {/* Results header */}
             <Text style={styles.sectionTitle}>
               {i18n.t("home.topRated")}
-              {workers && ` · ${i18n.t("home.results", { count: workers.length })}`}
+              {workers.total !== undefined &&
+                ` · ${i18n.t("home.results", { count: workers.total })}`}
             </Text>
           </View>
         }
         ListEmptyComponent={
           <ListStatus
-            isLoading={isLoading}
-            error={error}
-            onRetry={refetch}
+            isLoading={workers.isLoading}
+            error={workers.error}
+            onRetry={workers.refetch}
             emptyText={i18n.t("home.noWorkers")}
           />
         }
-        ListFooterComponent={<View style={{ height: 100 }} />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <LoadMoreStatus
+              isLoading={workers.isLoadingMore}
+              error={workers.loadMoreError}
+              onRetry={workers.retryLoadMore}
+            />
+          </View>
+        }
       />
     </AppBackground>
   );
@@ -328,6 +363,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemibold,
     color: Colors.ink,
     marginTop: 4,
+  },
+  // Leaves room for the floating tab bar.
+  footer: {
+    paddingBottom: 100,
   },
   cardWrapper: {
     paddingHorizontal: 20,

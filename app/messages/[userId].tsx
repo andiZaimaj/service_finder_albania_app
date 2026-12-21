@@ -19,7 +19,7 @@ import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useAuthStore } from "@/store/authStore";
 import { useMarkAsRead, useMessages, useSendMessage } from "@/hooks/useMessages";
-import { getErrorMessage } from "@/lib/api/errors";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import type { FlatList as FlatListType } from "react-native";
 
@@ -112,7 +112,12 @@ export default function ConversationScreen() {
 
         <View style={styles.inputContainer}>
           {sendMutation.isError && (
-            <Text style={styles.errorText}>{getErrorMessage(sendMutation.error)}</Text>
+            <Text style={styles.errorText}>
+              {/* The app sends no job, so only the receiver can be missing, or deactivated. */}
+              {getErrorStatus(sendMutation.error) === 404
+                ? i18n.t("inbox.cannotReceive")
+                : getErrorMessage(sendMutation.error)}
+            </Text>
           )}
           <View style={styles.inputRow}>
             <View style={styles.inputField}>

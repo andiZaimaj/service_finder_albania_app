@@ -9,8 +9,8 @@ import { Field } from "@/components/ui/Field";
 import { ListStatus } from "@/components/ui/ListStatus";
 import { IconButton } from "@/components/ui/IconButton";
 import { ChevronLeftIcon, MapPinIcon, CalendarIcon } from "@/components/ui/SvgIcons";
-import { getErrorMessage } from "@/lib/api/errors";
-import { formatPrice, getCategoryLabel, getFullName, getStatusLabel } from "@/lib/utils";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
+import { formatPrice, getCategoryLabel, getFullName, getStatusLabel, parsePrice } from "@/lib/utils";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useAuthStore } from "@/store/authStore";
@@ -38,7 +38,12 @@ export default function JobDetailScreen() {
               <ChevronLeftIcon />
             </IconButton>
           </View>
-          <ListStatus isLoading={isLoading} error={error} onRetry={refetch} />
+          {/* Deleted, or an admin deactivated the client: trying again does not help. */}
+          {getErrorStatus(error) === 404 ? (
+            <ListStatus isLoading={false} emptyText={i18n.t("jobs.unavailable")} />
+          ) : (
+            <ListStatus isLoading={isLoading} error={error} onRetry={refetch} />
+          )}
         </View>
       </AppBackground>
     );
@@ -47,12 +52,12 @@ export default function JobDetailScreen() {
   const { client } = job;
   // For a worker the API only returns the proposal they sent themselves.
   const ownProposal = isWorker ? job.proposals?.[0] : undefined;
-  const price = parseInt(priceEstimate, 10);
+  const price = parsePrice(priceEstimate);
   const isMessageShort = message.trim().length < 5;
-  const canSubmit = !isMessageShort && price > 0;
+  const canSubmit = !isMessageShort && price !== null && price > 0;
 
   const handleSubmitProposal = () => {
-    if (!canSubmit) return;
+    if (!canSubmit || price === null) return;
     submitMutation.mutate(
       { jobId: id, message: message.trim(), priceEstimate: price },
       {
@@ -163,6 +168,7 @@ export default function JobDetailScreen() {
                 placeholder={`${i18n.t("jobs.priceEstimate")} (L)`}
                 value={priceEstimate}
                 onChangeText={setPriceEstimate}
+                error={priceEstimate.trim() && price === null ? i18n.t("jobs.priceHint") : undefined}
                 keyboardType="numeric"
               />
               <View style={styles.formButtons}>
@@ -181,7 +187,12 @@ export default function JobDetailScreen() {
                 />
               </View>
               {submitMutation.isError && (
-                <Text style={styles.errorText}>{getErrorMessage(submitMutation.error)}</Text>
+                <Text style={styles.errorText}>
+                  {/* The job closed, or its client was deactivated, while the page was open. */}
+                  {getErrorStatus(submitMutation.error) === 404
+                    ? i18n.t("jobs.unavailable")
+                    : getErrorMessage(submitMutation.error)}
+                </Text>
               )}
             </View>
           </GlassCard>

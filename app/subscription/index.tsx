@@ -28,6 +28,12 @@ export default function SubscriptionScreen() {
 
   const currentPlan = PLANS.find((plan) => plan.tier === subscription?.tier);
   const actionError = checkoutMutation.error ?? cancelMutation.error;
+  const isPaused = !!subscription?.isPaused;
+
+  let planHint = isPaused ? "subscription.pausedHint" : "subscription.switchHint";
+  if (cancelMutation.isSuccess) {
+    planHint = isPaused ? "subscription.pausedCancelled" : "subscription.cancelled";
+  }
 
   const handleSubscribe = (tier: SubscriptionTier) => {
     checkoutMutation.mutate(tier, {
@@ -62,7 +68,8 @@ export default function SubscriptionScreen() {
                   active={!!currentPlan}
                   variant={currentPlan ? "sage" : "sand"}
                 />
-                {subscription?.currentPeriodEnd && (
+                {isPaused && <Chip label={i18n.t("subscription.paused")} active variant="sand" />}
+                {!isPaused && subscription?.currentPeriodEnd && (
                   <Text style={styles.featureText}>
                     {i18n.t("subscription.paidUntil", {
                       date: new Date(subscription.currentPeriodEnd).toLocaleDateString(),
@@ -72,9 +79,7 @@ export default function SubscriptionScreen() {
               </View>
               {currentPlan && (
                 <>
-                  <Text style={styles.hint}>
-                    {i18n.t(cancelMutation.isSuccess ? "subscription.cancelled" : "subscription.switchHint")}
-                  </Text>
+                  <Text style={styles.hint}>{i18n.t(planHint)}</Text>
                   {!cancelMutation.isSuccess && (
                     <PillButton
                       title={i18n.t("subscription.cancel")}

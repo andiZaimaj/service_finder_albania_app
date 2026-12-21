@@ -11,16 +11,21 @@ import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useNotifications, useMarkAllRead } from "@/hooks/useNotifications";
 import i18n from "@/lib/i18n";
+import { notificationText } from "@/lib/notificationText";
+import { useLanguageStore } from "@/store/languageStore";
 
 // The API does not say which job a notification is about, so open the matching list.
 const NOTIFICATION_LINKS: Record<string, Href> = {
   NEW_JOB: "/job/browse",
   JOB_EXPIRED: "/job/my-jobs",
+  ID_REFUSED: "/profile/edit",
 };
 
 export default function NotificationsScreen() {
   const { data: notifications, isLoading, error, refetch, isRefetching } = useNotifications();
   const markAllMutation = useMarkAllRead();
+  // Re-render the texts when the language changes.
+  useLanguageStore((s) => s.locale);
 
   const hasUnread = notifications?.some((n: { isRead: boolean }) => !n.isRead);
 
@@ -50,27 +55,30 @@ export default function NotificationsScreen() {
         <FlatList
           data={notifications || []}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.cardWrapper}
-              activeOpacity={0.85}
-              disabled={!NOTIFICATION_LINKS[item.type]}
-              onPress={() => router.push(NOTIFICATION_LINKS[item.type])}
-            >
-              <GlassCard>
-                <View style={styles.notifRow}>
-                  {!item.isRead && <View style={styles.unreadDot} />}
-                  <View style={styles.notifContent}>
-                    <Text style={styles.notifTitle}>{item.title}</Text>
-                    <Text style={styles.notifBody}>{item.body}</Text>
-                    <Text style={styles.notifTime}>
-                      {new Date(item.createdAt).toLocaleString()}
-                    </Text>
+          renderItem={({ item }) => {
+            const { title, body } = notificationText(item);
+            return (
+              <TouchableOpacity
+                style={styles.cardWrapper}
+                activeOpacity={0.85}
+                disabled={!NOTIFICATION_LINKS[item.type]}
+                onPress={() => router.push(NOTIFICATION_LINKS[item.type])}
+              >
+                <GlassCard>
+                  <View style={styles.notifRow}>
+                    {!item.isRead && <View style={styles.unreadDot} />}
+                    <View style={styles.notifContent}>
+                      <Text style={styles.notifTitle}>{title}</Text>
+                      <Text style={styles.notifBody}>{body}</Text>
+                      <Text style={styles.notifTime}>
+                        {new Date(item.createdAt).toLocaleString()}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              </GlassCard>
-            </TouchableOpacity>
-          )}
+                </GlassCard>
+              </TouchableOpacity>
+            );
+          }}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           refreshControl={

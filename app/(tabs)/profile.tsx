@@ -65,6 +65,7 @@ export default function ProfileScreen() {
   }
 
   const isWorker = user.role === "WORKER";
+  const isAdmin = user.role === "ADMIN";
 
   return (
     <AppBackground>
@@ -80,7 +81,9 @@ export default function ProfileScreen() {
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{getFullName(user)}</Text>
               <Chip
-                label={i18n.t(isWorker ? "register.worker" : "register.client")}
+                label={i18n.t(
+                  isAdmin ? "admin.role" : isWorker ? "register.worker" : "register.client"
+                )}
                 active
                 variant={isWorker ? "sage" : "sand"}
               />
@@ -104,7 +107,13 @@ export default function ProfileScreen() {
           </View>
         </GlassCard>
 
-        {isWorker ? (
+        {isAdmin ? (
+          <MenuRow
+            icon={<CheckIcon color={Colors.sage} />}
+            title={i18n.t("admin.checkIds")}
+            onPress={() => router.push("/admin/ids")}
+          />
+        ) : isWorker ? (
           <>
             <MenuRow
               icon={<UserIcon color={Colors.sage} />}

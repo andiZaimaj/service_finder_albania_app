@@ -1,5 +1,9 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import {
+  launchImageLibraryAsync,
+  UIImagePickerPreferredAssetRepresentationMode,
+} from "expo-image-picker";
 import { router } from "expo-router";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { Chip } from "@/components/ui/Chip";
@@ -13,14 +17,65 @@ import { CATEGORIES } from "@/constants/categories";
 import { CITIES } from "@/constants/cities";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
-import { useMyWorkerProfile, useUpdateMyWorkerProfile } from "@/hooks/useWorkers";
+import {
+  useMyWorkerProfile,
+  useUpdateMyWorkerProfile,
+  useUploadNationalId,
+} from "@/hooks/useWorkers";
 import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 import { getCategoryLabel } from "@/lib/utils";
-import type { Worker } from "@/types/api";
+import type { NationalIdStatus, Worker } from "@/types/api";
 
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
+function NationalIdCard({ status }: { status: NationalIdStatus }) {
+  const upload = useUploadNationalId();
+  const [pickError, setPickError] = useState<unknown>(null);
+  const error = pickError ?? upload.error;
+
+  const handleUpload = async () => {
+    setPickError(null);
+    try {
+      const result = await launchImageLibraryAsync({
+        quality: 0.7,
+        // Otherwise iPhones give HEIC photos, which the API does not accept.
+        preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      });
+      if (!result.canceled) upload.mutate(result.assets[0]);
+    } catch (e) {
+      setPickError(e);
+    }
+  };
+
+  return (
+    <GlassCard>
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>{i18n.t("profile.nationalId")}</Text>
+        <Text style={styles.idStatus}>{i18n.t(`profile.idStatus.${status}`)}</Text>
+        {status !== "VERIFIED" && (
+          <>
+            <PillButton
+              title={i18n.t(status === "NONE" ? "profile.uploadId" : "profile.uploadAnotherId")}
+              onPress={handleUpload}
+              loading={upload.isPending}
+              variant="outline"
+              size="md"
+            />
+            {upload.isPending ? (
+              <Text style={styles.progress}>
+                {i18n.t("profile.uploading", { percent: Math.round(upload.progress * 100) })}
+              </Text>
+            ) : (
+              !!error && <Text style={styles.errorText}>{getErrorMessage(error)}</Text>
+            )}
+          </>
+        )}
+      </View>
+    </GlassCard>
+  );
 }
 
 function ProfileForm({ profile }: { profile: Worker }) {
@@ -124,7 +179,10 @@ export default function EditWorkerProfileScreen() {
           </View>
 
           {profile ? (
-            <ProfileForm profile={profile} />
+            <>
+              {profile.nationalIdStatus && <NationalIdCard status={profile.nationalIdStatus} />}
+              <ProfileForm profile={profile} />
+            </>
           ) : (
             <ListStatus isLoading={isLoading} error={error} onRetry={refetch} />
           )}
@@ -166,6 +224,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bio: { minHeight: 100, textAlignVertical: "top" },
+  idStatus: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: Fonts.body,
+    color: Colors.ink2,
+    marginHorizontal: 4,
+    marginBottom: 4,
+  },
+  progress: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.inkSoft,
+    textAlign: "center",
+  },
   errorText: {
     fontSize: 13,
     fontFamily: Fonts.body,

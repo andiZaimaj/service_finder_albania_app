@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as jobsApi from "@/lib/api/jobs";
 import * as proposalsApi from "@/lib/api/proposals";
+import { usePagedQuery } from "./usePagedQuery";
 
 export function useMyJobs() {
   return useQuery({
@@ -9,10 +10,10 @@ export function useMyJobs() {
   });
 }
 
-export function useBrowseJobs(filters?: { category?: string; city?: string }) {
-  return useQuery({
+export function useBrowseJobs(filters: jobsApi.JobFilters) {
+  return usePagedQuery({
     queryKey: ["browseJobs", filters],
-    queryFn: () => jobsApi.getBrowseJobs(filters),
+    fetchPage: (page) => jobsApi.getBrowseJobs(filters, page),
   });
 }
 

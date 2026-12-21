@@ -6,6 +6,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { ListStatus } from "@/components/ui/ListStatus";
+import { LoadMoreStatus } from "@/components/ui/LoadMoreStatus";
 import { PillButton } from "@/components/ui/PillButton";
 import { ChevronLeftIcon, MapPinIcon, CalendarIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
@@ -21,11 +22,11 @@ import i18n from "@/lib/i18n";
 export default function BrowseJobsScreen() {
   const [category, setCategory] = useState<string | undefined>();
   const [city, setCity] = useState<string | undefined>();
-  const { data: jobs, isLoading, error, refetch, isRefetching } = useBrowseJobs({ category, city });
-  useRefreshOnFocus(refetch);
+  const jobs = useBrowseJobs({ category, city });
+  useRefreshOnFocus(jobs.refetch);
 
   // The API only lists jobs for workers on a paid plan.
-  const needsPlan = getErrorStatus(error) === 403;
+  const needsPlan = getErrorStatus(jobs.error) === 403;
 
   return (
     <AppBackground>
@@ -89,7 +90,7 @@ export default function BrowseJobsScreen() {
             </ScrollView>
 
             <FlatList
-              data={jobs || []}
+              data={jobs.items}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
                 <TouchableOpacity
@@ -119,14 +120,26 @@ export default function BrowseJobsScreen() {
               contentContainerStyle={styles.list}
               showsVerticalScrollIndicator={false}
               refreshControl={
-                <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.sage} />
+                <RefreshControl
+                  refreshing={jobs.isRefreshing}
+                  onRefresh={jobs.refetch}
+                  tintColor={Colors.sage}
+                />
               }
+              onEndReached={jobs.loadMore}
               ListEmptyComponent={
                 <ListStatus
-                  isLoading={isLoading}
-                  error={error}
-                  onRetry={refetch}
+                  isLoading={jobs.isLoading}
+                  error={jobs.error}
+                  onRetry={jobs.refetch}
                   emptyText={i18n.t("jobs.noJobs")}
+                />
+              }
+              ListFooterComponent={
+                <LoadMoreStatus
+                  isLoading={jobs.isLoadingMore}
+                  error={jobs.loadMoreError}
+                  onRetry={jobs.retryLoadMore}
                 />
               }
             />

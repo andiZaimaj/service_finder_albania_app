@@ -1,9 +1,14 @@
 import { apiClient } from "./client";
 import { getCategoryIds } from "./categories";
-import { mockJobs } from "./mock";
+import { mockJobs, mockPage } from "./mock";
 import type { Job, Paginated } from "@/types/api";
 
 const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
+
+export interface JobFilters {
+  category?: string;
+  city?: string;
+}
 
 export interface CreateJobData {
   title: string;
@@ -42,18 +47,18 @@ export async function getMyJobs(): Promise<Job[]> {
   return response.data.items.map(mapJob);
 }
 
-export async function getBrowseJobs(filters?: { category?: string; city?: string }): Promise<Job[]> {
+export async function getBrowseJobs(filters: JobFilters, page: number): Promise<Paginated<Job>> {
   if (USE_MOCK) {
     let jobs = mockJobs.filter((j) => j.status === "OPEN");
-    if (filters?.category) jobs = jobs.filter((j) => j.category === filters.category);
-    if (filters?.city) jobs = jobs.filter((j) => j.city === filters.city);
-    return jobs;
+    if (filters.category) jobs = jobs.filter((j) => j.category === filters.category);
+    if (filters.city) jobs = jobs.filter((j) => j.city === filters.city);
+    return mockPage(jobs);
   }
-  const [categoryId] = filters?.category ? await getCategoryIds([filters.category]) : [];
-  const response = await apiClient.get<any[]>("/jobs", {
-    params: { categoryId, city: filters?.city },
+  const [categoryId] = filters.category ? await getCategoryIds([filters.category]) : [];
+  const response = await apiClient.get<Paginated<any>>("/jobs", {
+    params: { categoryId, city: filters.city, page },
   });
-  return response.data.map(mapJob);
+  return { ...response.data, items: response.data.items.map(mapJob) };
 }
 
 export async function getJob(id: string): Promise<Job> {

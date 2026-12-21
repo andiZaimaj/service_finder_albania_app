@@ -4,6 +4,7 @@ import { useLocalSearchParams, router } from "expo-router";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { ListStatus } from "@/components/ui/ListStatus";
+import { getErrorStatus } from "@/lib/api/errors";
 import { Avatar } from "@/components/ui/Avatar";
 import { Stars } from "@/components/ui/Stars";
 import { PillButton } from "@/components/ui/PillButton";
@@ -40,7 +41,12 @@ export default function WorkerProfileScreen() {
               <ChevronLeftIcon />
             </IconButton>
           </View>
-          <ListStatus isLoading={isLoading} error={error} onRetry={refetch} />
+          {/* An admin may have deactivated the worker: trying again does not help. */}
+          {getErrorStatus(error) === 404 ? (
+            <ListStatus isLoading={false} emptyText={i18n.t("worker.unavailable")} />
+          ) : (
+            <ListStatus isLoading={isLoading} error={error} onRetry={refetch} />
+          )}
         </View>
       </AppBackground>
     );
