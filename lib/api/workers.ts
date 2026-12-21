@@ -1,77 +1,81 @@
+import type { ImagePickerAsset } from "expo-image-picker";
 import { apiClient } from "./client";
-import { mockWorkers, mockReviews } from "./mock";
-import type { Worker, Review } from "@/types/api";
-import { getFullName } from "@/lib/utils";
+import { getCategoryIds } from "./categories";
+import { mockPage, mockWorkers, mockReviews } from "./mock";
+import { matchesSearch } from "@/lib/utils";
+import type { NationalIdStatus, Paginated, Review, Worker } from "@/types/api";
 
 const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
 
 export interface WorkerFilters {
   category?: string;
   city?: string;
+  /** Words from the name, business, city or trade, in either language. */
   search?: string;
 }
 
-// The backend (Prisma WorkerProfile) shape differs from the app's Worker type,
-// which was designed around mock data. Normalize it here so every screen that
-// consumes a worker gets a consistent shape.
+/** The most ids the API accepts in one request. */
+const MAX_IDS = 100;
+
+/** Photos can take a while over a slow connection. */
+const UPLOAD_TIMEOUT = 1000 * 60 * 5;
+
+export interface WorkerProfileData {
+  businessName: string;
+  bio: string;
+  cities: string[];
+  categories: string[];
+}
+
 function mapWorker(raw: any): Worker {
   return {
     id: raw.id,
     userId: raw.userId,
-    user: raw.user ?? { id: raw.userId, firstName: "", lastName: "" },
+    user: {
+      id: raw.userId,
+      firstName: raw.user?.firstName ?? "",
+      lastName: raw.user?.lastName ?? "",
+      phone: raw.user?.phone ?? undefined,
+    },
     bio: raw.bio ?? "",
-    businessName: raw.businessName ?? undefined,
-    cities: Array.isArray(raw.cities)
-      ? raw.cities.map((c: any) => (typeof c === "string" ? c : c?.city)).filter(Boolean)
-      : [],
-    categories: Array.isArray(raw.categories)
-      ? raw.categories
-          .map((c: any) =>
-            typeof c === "string" ? c : c?.category?.slug ?? c?.category?.name ?? c?.categoryId,
-          )
-          .filter(Boolean)
-      : [],
-    rating: Number(raw.averageRating ?? raw.rating ?? 0),
-    reviewCount: Number(raw.totalReviews ?? raw.reviewCount ?? 0),
-    jobsCompleted: Number(raw.jobsCompleted ?? 0),
-    startsAt: raw.startsAt != null ? Number(raw.startsAt) : undefined,
-    verified: raw.isIdVerified ?? raw.verified ?? false,
-    idUploaded: raw.idUploaded ?? raw.nationalIdUrl != null,
-    subscription:
-      raw.subscription ??
-      (raw.subscriptionTier
-        ? {
-            id: raw.id,
-            workerId: raw.id,
-            tier: raw.subscriptionTier,
-            status: raw.subscriptionStatus,
-            currentPeriodEnd: raw.subscriptionExpiresAt,
-          }
-        : undefined),
+    businessName: raw.businessName || undefined,
+    cities: raw.cities.map((c: any) => c.city),
+    categories: raw.categories.map((c: any) => c.category.slug),
+    rating: Number(raw.averageRating),
+    reviewCount: raw.totalReviews,
+    verified: raw.isIdVerified,
+    nationalIdStatus: raw.nationalIdStatus,
   };
 }
 
-export async function getWorkers(filters?: WorkerFilters): Promise<Worker[]> {
+export async function getWorkers(filters: WorkerFilters, page: number): Promise<Paginated<Worker>> {
   if (USE_MOCK) {
-    let workers = [...mockWorkers];
-    if (filters?.category) {
-      workers = workers.filter((w) => w.categories.includes(filters.category!));
-    }
-    if (filters?.city) {
-      workers = workers.filter((w) => w.cities.includes(filters.city!));
-    }
-    if (filters?.search) {
-      const q = filters.search.toLowerCase();
-      workers = workers.filter(
+    return mockPage(
+      mockWorkers.filter(
         (w) =>
-          getFullName(w.user).toLowerCase().includes(q) ||
-          w.categories.some((c) => c.toLowerCase().includes(q))
-      );
-    }
-    return workers;
+          (!filters.category || w.categories.includes(filters.category)) &&
+          (!filters.city || w.cities.includes(filters.city)) &&
+          (!filters.search || matchesSearch(w, filters.search))
+      )
+    );
   }
-  const response = await apiClient.get<any[]>("/workers", { params: filters });
-  return Array.isArray(response.data) ? response.data.map(mapWorker) : [];
+  const response = await apiClient.get<Paginated<any>>("/workers", { params: { ...filters, page } });
+  return { ...response.data, items: response.data.items.map(mapWorker) };
+}
+
+export async function getWorkersByIds(ids: string[]): Promise<Worker[]> {
+  if (USE_MOCK) return mockWorkers.filter((w) => ids.includes(w.id));
+
+  const batches: string[][] = [];
+  for (let i = 0; i < ids.length; i += MAX_IDS) batches.push(ids.slice(i, i + MAX_IDS));
+  const responses = await Promise.all(
+    batches.map((batch) =>
+      apiClient.get<Paginated<any>>("/workers", {
+        params: { ids: batch.join(","), limit: MAX_IDS },
+      })
+    )
+  );
+  return responses.flatMap((response) => response.data.items.map(mapWorker));
 }
 
 export async function getWorker(id: string): Promise<Worker> {
@@ -88,19 +92,54 @@ export async function getWorkerReviews(workerId: string): Promise<Review[]> {
   if (USE_MOCK) {
     return mockReviews.filter((r) => r.workerId === workerId);
   }
-  const response = await apiClient.get<Review[]>(`/workers/${workerId}/reviews`);
-  return response.data;
+  const response = await apiClient.get<Paginated<any>>(`/workers/${workerId}/reviews`);
+  return response.data.items.map((raw) => ({
+    id: raw.id,
+    workerId: raw.workerProfileId,
+    client: raw.client,
+    rating: raw.rating,
+    comment: raw.comment ?? undefined,
+    createdAt: raw.createdAt,
+  }));
 }
 
-export async function uploadWorkerId(formData: FormData): Promise<void> {
-  if (USE_MOCK) return;
-  await apiClient.post("/workers/upload-id", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-}
-
-export async function updateWorkerProfile(data: Partial<Worker>): Promise<Worker> {
+export async function getMyWorkerProfile(): Promise<Worker> {
   if (USE_MOCK) return mockWorkers[0];
-  const response = await apiClient.patch<Worker>("/workers/profile", data);
-  return response.data;
+  const response = await apiClient.get<any>("/workers/me");
+  return mapWorker(response.data);
+}
+
+export async function updateMyWorkerProfile(data: WorkerProfileData): Promise<Worker> {
+  if (USE_MOCK) {
+    Object.assign(mockWorkers[0], data);
+    return mockWorkers[0];
+  }
+  const { categories, ...rest } = data;
+  const response = await apiClient.patch<any>("/workers/me", {
+    ...rest,
+    categoryIds: await getCategoryIds(categories),
+  });
+  return mapWorker(response.data);
+}
+
+/** Sends a photo of your ID card. `onProgress` gets how much is sent, from 0 to 1. */
+export async function uploadNationalId(
+  photo: ImagePickerAsset,
+  onProgress: (sent: number) => void
+): Promise<NationalIdStatus> {
+  if (USE_MOCK) return "UPLOADED";
+  const form = new FormData();
+  // Browsers give a File. On a phone, React Native reads the photo from its address.
+  const file = photo.file ?? { uri: photo.uri, name: "id", type: photo.mimeType ?? "image/jpeg" };
+  form.append("file", file as Blob);
+  const response = await apiClient.post<{ nationalIdStatus: NationalIdStatus }>(
+    "/workers/me/upload-id",
+    form,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: UPLOAD_TIMEOUT,
+      onUploadProgress: (event) => onProgress(event.progress ?? 0),
+    }
+  );
+  return response.data.nationalIdStatus;
 }

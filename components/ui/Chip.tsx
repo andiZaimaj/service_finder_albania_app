@@ -1,5 +1,5 @@
 import React from "react";
-import { TouchableOpacity, Text, StyleSheet } from "react-native";
+import { TouchableOpacity, View, Text, StyleSheet } from "react-native";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 
@@ -30,16 +30,27 @@ export function Chip({ label, active = false, variant = "sage", onPress, icon }:
         ? Colors.ink
         : Colors.inkSoft;
 
+  const content = (
+    <>
+      {icon}
+      <Text style={[styles.label, { color: textColor, fontFamily: Fonts.bodyMedium }]}>
+        {label}
+      </Text>
+    </>
+  );
+
+  // A plain label must not swallow taps meant for the card around it.
+  if (!onPress) {
+    return <View style={[styles.chip, { backgroundColor: bg }]}>{content}</View>;
+  }
+
   return (
     <TouchableOpacity
       onPress={onPress}
       style={[styles.chip, { backgroundColor: bg }]}
       activeOpacity={0.7}
     >
-      {icon}
-      <Text style={[styles.label, { color: textColor, fontFamily: Fonts.bodyMedium }]}>
-        {label}
-      </Text>
+      {content}
     </TouchableOpacity>
   );
 }

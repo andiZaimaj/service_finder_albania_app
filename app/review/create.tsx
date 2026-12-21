@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
-import { useMutation } from "@tanstack/react-query";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { PillButton } from "@/components/ui/PillButton";
@@ -11,23 +10,23 @@ import { IconButton } from "@/components/ui/IconButton";
 import { ChevronLeftIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
-import * as reviewsApi from "@/lib/api/reviews";
+import { useCreateReview } from "@/hooks/useReviews";
+import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
 export default function CreateReviewScreen() {
-  const { workerId } = useLocalSearchParams<{ workerId: string }>();
+  const { workerId, jobId } = useLocalSearchParams<{ workerId: string; jobId: string }>();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      reviewsApi.createReview({
-        workerId,
-        rating,
-        comment: comment || undefined,
-      }),
-    onSuccess: () => router.back(),
-  });
+  const mutation = useCreateReview();
+
+  const handleSubmit = () => {
+    mutation.mutate(
+      { workerId, jobId, rating, comment: comment.trim() || undefined },
+      { onSuccess: () => router.back() }
+    );
+  };
 
   return (
     <AppBackground>
@@ -63,10 +62,13 @@ export default function CreateReviewScreen() {
 
               <PillButton
                 title={i18n.t("review.submit")}
-                onPress={() => mutation.mutate()}
+                onPress={handleSubmit}
                 loading={mutation.isPending}
                 disabled={rating === 0}
               />
+              {mutation.isError && (
+                <Text style={styles.errorText}>{getErrorMessage(mutation.error)}</Text>
+              )}
             </View>
           </GlassCard>
         </View>
@@ -76,6 +78,12 @@ export default function CreateReviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  errorText: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.error,
+    textAlign: "center",
+  },
   flex: { flex: 1 },
   container: {
     flex: 1,

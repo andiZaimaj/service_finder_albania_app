@@ -8,6 +8,7 @@ import { LockIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useResetPassword } from "@/hooks/useAuth";
+import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
 export default function ResetPasswordScreen() {
@@ -17,6 +18,7 @@ export default function ResetPasswordScreen() {
   const mutation = useResetPassword();
 
   const passwordsMatch = password === confirmPassword;
+  const isPasswordShort = password.length < 8;
 
   return (
     <AppBackground>
@@ -34,6 +36,7 @@ export default function ResetPasswordScreen() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              error={password && isPasswordShort ? i18n.t("errors.passwordShort") : undefined}
             />
             <Field
               placeholder={i18n.t("resetPassword.confirmPassword")}
@@ -41,14 +44,17 @@ export default function ResetPasswordScreen() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
-              error={confirmPassword && !passwordsMatch ? "Passwords don't match" : undefined}
+              error={confirmPassword && !passwordsMatch ? i18n.t("errors.passwordMismatch") : undefined}
             />
             <PillButton
               title={i18n.t("resetPassword.submit")}
               onPress={() => mutation.mutate({ token: token || "", newPassword: password })}
               loading={mutation.isPending}
-              disabled={!password || !passwordsMatch}
+              disabled={isPasswordShort || !passwordsMatch}
             />
+            {mutation.isError && (
+              <Text style={styles.errorText}>{getErrorMessage(mutation.error)}</Text>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -71,5 +77,11 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: 16,
+  },
+  errorText: {
+    fontSize: 13,
+    fontFamily: Fonts.body,
+    color: Colors.error,
+    textAlign: "center",
   },
 });

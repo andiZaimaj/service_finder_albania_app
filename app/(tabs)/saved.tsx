@@ -1,19 +1,24 @@
 import React from "react";
 import { View, Text, StyleSheet, FlatList } from "react-native";
 import { AppBackground } from "@/components/ui/AppBackground";
+import { ListStatus } from "@/components/ui/ListStatus";
 import { WorkerCard } from "@/components/ui/WorkerCard";
 import { BookmarkIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useSavedStore } from "@/store/savedStore";
-import { useWorkers } from "@/hooks/useWorkers";
+import { useLanguageStore } from "@/store/languageStore";
+import { useSavedWorkers } from "@/hooks/useWorkers";
 import i18n from "@/lib/i18n";
 
 export default function SavedScreen() {
   const savedIds = useSavedStore((s) => s.savedWorkerIds);
-  const { data: allWorkers } = useWorkers();
+  const { data: workers, isLoading, error, refetch } = useSavedWorkers(savedIds);
+  // Re-render the labels when the language changes.
+  useLanguageStore((s) => s.locale);
 
-  const savedWorkers = (allWorkers || []).filter((w: { id: string }) => savedIds.includes(w.id));
+  // Hides a worker right away when they are removed, before the list reloads.
+  const savedWorkers = (workers || []).filter((w) => savedIds.includes(w.id));
 
   return (
     <AppBackground>
@@ -31,10 +36,13 @@ export default function SavedScreen() {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <BookmarkIcon size={48} color={Colors.sageSoft} />
-              <Text style={styles.emptyText}>{i18n.t("saved.noSaved")}</Text>
-            </View>
+            <ListStatus
+              isLoading={isLoading}
+              error={error}
+              onRetry={refetch}
+              emptyText={i18n.t("saved.noSaved")}
+              icon={<BookmarkIcon size={48} color={Colors.sageSoft} />}
+            />
           }
           ListFooterComponent={<View style={{ height: 100 }} />}
         />
@@ -61,15 +69,5 @@ const styles = StyleSheet.create({
   card: {
     paddingHorizontal: 20,
     marginBottom: 12,
-  },
-  empty: {
-    alignItems: "center",
-    paddingTop: 80,
-    gap: 16,
-  },
-  emptyText: {
-    fontSize: 15,
-    fontFamily: Fonts.body,
-    color: Colors.inkMute,
   },
 });

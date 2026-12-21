@@ -4,24 +4,40 @@ import { router } from "expo-router";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Avatar } from "@/components/ui/Avatar";
+import { ListStatus } from "@/components/ui/ListStatus";
+import { PillButton } from "@/components/ui/PillButton";
 import { MessageCircleIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { getFullName } from "@/lib/utils";
 import { Fonts } from "@/constants/typography";
 import { useAuthStore } from "@/store/authStore";
+import { useLanguageStore } from "@/store/languageStore";
 import { useConversations } from "@/hooks/useMessages";
+import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import i18n from "@/lib/i18n";
 
 export default function InboxScreen() {
   const user = useAuthStore((s) => s.user);
-  const { data: conversations, isLoading, refetch, isRefetching } = useConversations();
+  const { data: conversations, isLoading, error, refetch, isRefetching } = useConversations(!!user);
+  useRefreshOnFocus(refetch, !!user);
+  // Re-render the labels when the language changes.
+  useLanguageStore((s) => s.locale);
 
   if (!user) {
     return (
       <AppBackground>
-        <View style={styles.empty}>
-          <MessageCircleIcon size={48} color={Colors.sageSoft} />
-          <Text style={styles.emptyText}>Sign in to view messages</Text>
+        <View style={styles.container}>
+          <Text style={styles.title}>{i18n.t("inbox.title")}</Text>
+          <ListStatus
+            isLoading={false}
+            emptyText={i18n.t("inbox.signIn")}
+            icon={<MessageCircleIcon size={48} color={Colors.sageSoft} />}
+          />
+          <PillButton
+            title={i18n.t("welcome.signIn")}
+            onPress={() => router.push("/(auth)/login")}
+            style={styles.signIn}
+          />
         </View>
       </AppBackground>
     );
@@ -34,13 +50,18 @@ export default function InboxScreen() {
 
         <FlatList
           data={conversations || []}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.otherUser.id}
           renderItem={({ item }) => {
             const timeStr = new Date(item.lastMessageAt).toLocaleDateString();
             return (
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => router.push(`/messages/${item.otherUser.id}`)}
+                onPress={() =>
+                  router.push({
+                    pathname: "/messages/[userId]",
+                    params: { userId: item.otherUser.id, name: getFullName(item.otherUser) },
+                  })
+                }
                 style={styles.cardWrapper}
               >
                 <GlassCard>
@@ -71,16 +92,13 @@ export default function InboxScreen() {
             <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.sage} />
           }
           ListEmptyComponent={
-            isLoading ? (
-              <View style={styles.empty}>
-                <Text style={styles.emptyText}>{i18n.t("common.loading")}</Text>
-              </View>
-            ) : (
-              <View style={styles.empty}>
-                <MessageCircleIcon size={48} color={Colors.sageSoft} />
-                <Text style={styles.emptyText}>{i18n.t("inbox.noMessages")}</Text>
-              </View>
-            )
+            <ListStatus
+              isLoading={isLoading}
+              error={error}
+              onRetry={refetch}
+              emptyText={i18n.t("inbox.noMessages")}
+              icon={<MessageCircleIcon size={48} color={Colors.sageSoft} />}
+            />
           }
           ListFooterComponent={<View style={{ height: 100 }} />}
         />
@@ -150,14 +168,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemibold,
     color: Colors.white,
   },
-  empty: {
-    alignItems: "center",
-    paddingTop: 80,
-    gap: 16,
-  },
-  emptyText: {
-    fontSize: 15,
-    fontFamily: Fonts.body,
-    color: Colors.inkMute,
+  signIn: {
+    alignSelf: "center",
+    width: 200,
+    marginTop: 24,
   },
 });

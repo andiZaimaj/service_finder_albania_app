@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ScrollView } from "react-native";
 import { router } from "expo-router";
+import { ActionCard } from "@/components/ui/ActionCard";
 import { AppBackground } from "@/components/ui/AppBackground";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { PillButton } from "@/components/ui/PillButton";
@@ -9,44 +10,108 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { WorkerCard } from "@/components/ui/WorkerCard";
 import { Field } from "@/components/ui/Field";
+import { ListStatus } from "@/components/ui/ListStatus";
+import { LoadMoreStatus } from "@/components/ui/LoadMoreStatus";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
-import { SearchIcon, BellIcon, FilterIcon, LockIcon, BriefcaseIcon } from "@/components/ui/SvgIcons";
-import { getFullName } from "@/lib/utils";
+import {
+  SearchIcon,
+  BellIcon,
+  LockIcon,
+  BriefcaseIcon,
+  CheckIcon,
+  PlusIcon,
+  SendIcon,
+  UserIcon,
+} from "@/components/ui/SvgIcons";
+import { getCategoryLabel, getFullName } from "@/lib/utils";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { CATEGORIES } from "@/constants/categories";
 import { CITIES } from "@/constants/cities";
 import { useAuthStore } from "@/store/authStore";
 import { useLanguageStore } from "@/store/languageStore";
-import { useWorkers } from "@/hooks/useWorkers";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
+import { useMySubscription } from "@/hooks/useSubscription";
+import { useMyWorkerProfile, useWorkers } from "@/hooks/useWorkers";
 import i18n from "@/lib/i18n";
-import type { CategoryKey } from "@/constants/categories";
 
 function WorkerDashboard() {
+  const { data: subscription, isSuccess: hasPlanInfo, refetch: refetchPlan } = useMySubscription();
+  const { data: profile } = useMyWorkerProfile();
+  useRefreshOnFocus(refetchPlan);
+
+  const isProfileIncomplete =
+    !!profile && (profile.categories.length === 0 || profile.cities.length === 0);
+  let planName = i18n.t("subscription.noPlan");
+  if (subscription) {
+    planName = i18n.t(subscription.tier === "PRO" ? "subscription.pro" : "subscription.basic");
+    if (subscription.isPaused) planName += ` · ${i18n.t("subscription.paused")}`;
+  }
+
   return (
     <View style={styles.dashboardContainer}>
-      <Text style={styles.dashboardTitle}>Worker Dashboard</Text>
+      <Text style={styles.dashboardTitle}>{i18n.t("home.workerDashboard")}</Text>
+      {isProfileIncomplete && (
+        <TouchableOpacity onPress={() => router.push("/profile/edit")} activeOpacity={0.8}>
+          <GlassCard style={styles.completeProfile}>
+            <Text style={styles.completeTitle}>{i18n.t("home.completeProfile")}</Text>
+            <Text style={styles.completeHint}>{i18n.t("home.completeProfileHint")}</Text>
+          </GlassCard>
+        </TouchableOpacity>
+      )}
       <View style={styles.dashboardCards}>
-        <TouchableOpacity onPress={() => router.push("/subscription/")} activeOpacity={0.8}>
-          <GlassCard>
-            <Text style={styles.dashCardTitle}>{i18n.t("profile.mySubscription")}</Text>
-            <Text style={styles.dashCardSub}>{i18n.t("subscription.noPlan")}</Text>
-          </GlassCard>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push("/job/browse")} activeOpacity={0.8}>
-          <GlassCard>
-            <View style={styles.dashCardRow}>
-              <BriefcaseIcon color={Colors.sage} />
-              <Text style={styles.dashCardTitle}>{i18n.t("profile.browseJobs")}</Text>
-            </View>
-          </GlassCard>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push("/profile")} activeOpacity={0.8}>
-          <GlassCard>
-            <Text style={styles.dashCardTitle}>{i18n.t("profile.editProfile")}</Text>
-          </GlassCard>
-        </TouchableOpacity>
+        <ActionCard
+          title={i18n.t("profile.browseJobs")}
+          icon={<BriefcaseIcon color={Colors.sage} />}
+          onPress={() => router.push("/job/browse")}
+        />
+        <ActionCard
+          title={i18n.t("profile.myProposals")}
+          icon={<SendIcon color={Colors.sage} />}
+          onPress={() => router.push("/job/my-proposals")}
+        />
+        <ActionCard
+          title={i18n.t("profile.mySubscription")}
+          subtitle={hasPlanInfo ? planName : undefined}
+          icon={<CheckIcon color={Colors.sage} />}
+          onPress={() => router.push("/subscription/")}
+        />
+        <ActionCard
+          title={i18n.t("profile.editProfile")}
+          icon={<UserIcon color={Colors.sage} />}
+          onPress={() => router.push("/profile/edit")}
+        />
       </View>
+    </View>
+  );
+}
+
+function AdminActions() {
+  return (
+    <View style={styles.dashboardCards}>
+      <ActionCard
+        title={i18n.t("admin.checkIds")}
+        icon={<CheckIcon color={Colors.sage} />}
+        onPress={() => router.push("/admin/ids")}
+      />
+    </View>
+  );
+}
+
+function ClientActions() {
+  return (
+    <View style={styles.dashboardCards}>
+      <ActionCard
+        title={i18n.t("jobs.postJob")}
+        icon={<PlusIcon color={Colors.sage} />}
+        onPress={() => router.push("/job/create")}
+      />
+      <ActionCard
+        title={i18n.t("jobs.myJobs")}
+        icon={<BriefcaseIcon color={Colors.sage} />}
+        onPress={() => router.push("/job/my-jobs")}
+      />
     </View>
   );
 }
@@ -54,28 +119,28 @@ function WorkerDashboard() {
 export default function HomeScreen() {
   const user = useAuthStore((s) => s.user);
   const isGuest = useAuthStore((s) => s.isGuest);
-  const locale = useLanguageStore((s) => s.locale);
+  // Re-render the labels when the language changes.
+  useLanguageStore((s) => s.locale);
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
   const [selectedCity, setSelectedCity] = useState<string | undefined>();
 
-  const { data: workers, isLoading, refetch, isRefetching } = useWorkers({
+  const searchTerm = useDebouncedValue(search.trim());
+  const workers = useWorkers({
     category: selectedCategory,
     city: selectedCity,
-    search: search || undefined,
+    search: searchTerm || undefined,
   });
 
   const isLoggedIn = !!user && !isGuest;
   const isWorker = user?.role === "WORKER";
-
-  const getCategoryLabel = (cat: typeof CATEGORIES[number]) =>
-    locale === "sq" ? cat.labelSq : cat.labelEn;
+  const isAdmin = user?.role === "ADMIN";
 
   return (
     <AppBackground>
       <FlatList
-        data={workers || []}
+        data={workers.items}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={styles.cardWrapper}>
@@ -85,8 +150,13 @@ export default function HomeScreen() {
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.sage} />
+          <RefreshControl
+            refreshing={workers.isRefreshing}
+            onRefresh={workers.refetch}
+            tintColor={Colors.sage}
+          />
         }
+        onEndReached={workers.loadMore}
         ListHeaderComponent={
           <View style={styles.headerSection}>
             {/* Top bar */}
@@ -94,11 +164,13 @@ export default function HomeScreen() {
               {isLoggedIn ? (
                 <View style={styles.greetingRow}>
                   <Avatar name={getFullName(user)} size={40} />
-                  <View>
+                  <View style={styles.greetingText}>
                     <Text style={styles.greeting}>
-                      {i18n.t("home.greeting")} {getFullName(user).split(" ")[0]}
+                      {i18n.t("home.greeting")} {user.firstName}
                     </Text>
-                    <Text style={styles.subtitle}>{i18n.t("home.subtitle")}</Text>
+                    <Text style={styles.subtitle}>
+                      {i18n.t(isWorker ? "home.subtitleWorker" : "home.subtitle")}
+                    </Text>
                   </View>
                 </View>
               ) : (
@@ -121,66 +193,65 @@ export default function HomeScreen() {
               )}
             </View>
 
-            {/* Worker Dashboard */}
-            {isWorker && <WorkerDashboard />}
+            {/* Shortcuts for the signed-in role */}
+            {isLoggedIn &&
+              (isAdmin ? <AdminActions /> : isWorker ? <WorkerDashboard /> : <ClientActions />)}
 
             {/* Search */}
-            <View style={styles.searchRow}>
-              <View style={styles.searchField}>
-                <Field
-                  placeholder={i18n.t("home.search")}
-                  icon={<SearchIcon />}
-                  value={search}
-                  onChangeText={setSearch}
-                  returnKeyType="search"
-                />
-              </View>
-              <IconButton onPress={() => {}} size={50}>
-                <FilterIcon color={Colors.sage} />
-              </IconButton>
-            </View>
+            <Field
+              placeholder={i18n.t("home.search")}
+              icon={<SearchIcon />}
+              value={search}
+              onChangeText={setSearch}
+              maxLength={100}
+              returnKeyType="search"
+            />
 
             {/* City chips */}
-            {isLoggedIn && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-                <View style={styles.chipRow}>
-                  <Chip
-                    label={i18n.t("common.all")}
-                    active={!selectedCity}
-                    onPress={() => setSelectedCity(undefined)}
-                  />
-                  {CITIES.slice(0, 6).map((city) => (
-                    <Chip
-                      key={city}
-                      label={city}
-                      active={selectedCity === city}
-                      onPress={() => setSelectedCity(selectedCity === city ? undefined : city)}
-                    />
-                  ))}
-                </View>
-              </ScrollView>
-            )}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipScroll}
+              contentContainerStyle={styles.chipRow}
+            >
+              <Chip
+                label={i18n.t("common.all")}
+                active={!selectedCity}
+                onPress={() => setSelectedCity(undefined)}
+              />
+              {CITIES.map((city) => (
+                <Chip
+                  key={city}
+                  label={city}
+                  active={selectedCity === city}
+                  onPress={() => setSelectedCity(selectedCity === city ? undefined : city)}
+                />
+              ))}
+            </ScrollView>
 
             {/* Category chips */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-              <View style={styles.chipRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.chipScroll}
+              contentContainerStyle={styles.chipRow}
+            >
+              <Chip
+                label={i18n.t("common.all")}
+                active={!selectedCategory}
+                variant="sand"
+                onPress={() => setSelectedCategory(undefined)}
+              />
+              {CATEGORIES.map((cat) => (
                 <Chip
-                  label={i18n.t("common.all")}
-                  active={!selectedCategory}
+                  key={cat.key}
+                  label={getCategoryLabel(cat.key)}
+                  active={selectedCategory === cat.key}
                   variant="sand"
-                  onPress={() => setSelectedCategory(undefined)}
+                  onPress={() => setSelectedCategory(selectedCategory === cat.key ? undefined : cat.key)}
+                  icon={<CategoryIcon category={cat.key} size={16} color={selectedCategory === cat.key ? Colors.ink : Colors.inkSoft} />}
                 />
-                {CATEGORIES.map((cat) => (
-                  <Chip
-                    key={cat.key}
-                    label={getCategoryLabel(cat)}
-                    active={selectedCategory === cat.key}
-                    variant="sand"
-                    onPress={() => setSelectedCategory(selectedCategory === cat.key ? undefined : cat.key)}
-                    icon={<CategoryIcon category={cat.key as CategoryKey} size={16} color={selectedCategory === cat.key ? Colors.ink : Colors.inkSoft} />}
-                  />
-                ))}
-              </View>
+              ))}
             </ScrollView>
 
             {/* Sign-in nudge (guest only) */}
@@ -196,18 +267,28 @@ export default function HomeScreen() {
             {/* Results header */}
             <Text style={styles.sectionTitle}>
               {i18n.t("home.topRated")}
-              {workers && ` · ${workers.length} ${i18n.t("home.results")}`}
+              {workers.total !== undefined &&
+                ` · ${i18n.t("home.results", { count: workers.total })}`}
             </Text>
           </View>
         }
         ListEmptyComponent={
-          isLoading ? (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>{i18n.t("common.loading")}</Text>
-            </View>
-          ) : null
+          <ListStatus
+            isLoading={workers.isLoading}
+            error={workers.error}
+            onRetry={workers.refetch}
+            emptyText={i18n.t("home.noWorkers")}
+          />
         }
-        ListFooterComponent={<View style={{ height: 100 }} />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <LoadMoreStatus
+              isLoading={workers.isLoadingMore}
+              error={workers.loadMoreError}
+              onRetry={workers.retryLoadMore}
+            />
+          </View>
+        }
       />
     </AppBackground>
   );
@@ -233,6 +314,9 @@ const styles = StyleSheet.create({
     gap: 12,
     flex: 1,
   },
+  greetingText: {
+    flex: 1,
+  },
   greeting: {
     fontSize: 14,
     fontFamily: Fonts.body,
@@ -253,21 +337,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.display,
     color: Colors.ink,
   },
-  searchRow: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-  },
-  searchField: {
-    flex: 1,
-  },
   chipScroll: {
     marginHorizontal: -20,
-    paddingHorizontal: 20,
   },
   chipRow: {
-    flexDirection: "row",
     gap: 8,
+    paddingHorizontal: 20,
   },
   nudge: {
     marginTop: 4,
@@ -289,18 +364,13 @@ const styles = StyleSheet.create({
     color: Colors.ink,
     marginTop: 4,
   },
+  // Leaves room for the floating tab bar.
+  footer: {
+    paddingBottom: 100,
+  },
   cardWrapper: {
     paddingHorizontal: 20,
     marginBottom: 12,
-  },
-  emptyContainer: {
-    padding: 40,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: 14,
-    fontFamily: Fonts.body,
-    color: Colors.inkMute,
   },
   dashboardContainer: {
     gap: 12,
@@ -312,22 +382,23 @@ const styles = StyleSheet.create({
     color: Colors.ink,
   },
   dashboardCards: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
   },
-  dashCardTitle: {
+  completeProfile: {
+    borderColor: Colors.sage,
+    gap: 4,
+  },
+  completeTitle: {
     fontSize: 15,
     fontFamily: Fonts.bodySemibold,
-    color: Colors.ink,
+    color: Colors.sageDeep,
   },
-  dashCardSub: {
+  completeHint: {
     fontSize: 13,
     fontFamily: Fonts.body,
-    color: Colors.inkMute,
-    marginTop: 4,
-  },
-  dashCardRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    color: Colors.ink2,
+    lineHeight: 19,
   },
 });

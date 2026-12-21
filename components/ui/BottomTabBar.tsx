@@ -3,7 +3,8 @@ import { View, TouchableOpacity, Text, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
-import { HomeIcon, HeartIcon, MessageCircleIcon, UserIcon } from "./SvgIcons";
+import { HomeIcon, BookmarkIcon, MessageCircleIcon, UserIcon } from "./SvgIcons";
+import { useLanguageStore } from "@/store/languageStore";
 import i18n from "@/lib/i18n";
 
 // Derive the tab-bar props from expo-router's Tabs so the type always matches
@@ -12,9 +13,11 @@ type BottomTabBarProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
-const TAB_ICONS = [HomeIcon, HeartIcon, MessageCircleIcon, UserIcon];
+const TAB_ICONS = [HomeIcon, BookmarkIcon, MessageCircleIcon, UserIcon];
 
-export function BottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
+  // Re-render the labels when the language changes.
+  useLanguageStore((s) => s.locale);
   const tabLabels = [
     i18n.t("tabs.home"),
     i18n.t("tabs.saved"),

@@ -1,19 +1,30 @@
 import { apiClient } from "./client";
-import type { Review } from "@/types/api";
+import { mockReviews } from "./mock";
 
 const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
 
-export async function createReview(data: { workerId: string; rating: number; comment?: string }): Promise<Review> {
+export interface CreateReviewData {
+  workerId: string;
+  jobId: string;
+  rating: number;
+  comment?: string;
+}
+
+export async function createReview(data: CreateReviewData): Promise<void> {
   if (USE_MOCK) {
-    return {
+    mockReviews.push({
       id: `r${Date.now()}`,
       workerId: data.workerId,
-      clientId: "c1",
       rating: data.rating,
       comment: data.comment,
       createdAt: new Date().toISOString(),
-    };
+    });
+    return;
   }
-  const response = await apiClient.post<Review>("/reviews", data);
-  return response.data;
+  await apiClient.post("/reviews", {
+    workerProfileId: data.workerId,
+    jobPostId: data.jobId,
+    rating: data.rating,
+    comment: data.comment,
+  });
 }

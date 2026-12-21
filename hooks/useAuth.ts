@@ -49,7 +49,8 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: () => authApi.logout(refreshToken || ""),
-    onSuccess: async () => {
+    // Sign out on this phone even when the server cannot be reached.
+    onSettled: async () => {
       await logoutStore();
       router.replace("/(auth)/welcome");
     },

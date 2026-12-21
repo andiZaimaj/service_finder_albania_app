@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as jobsApi from "@/lib/api/jobs";
 import * as proposalsApi from "@/lib/api/proposals";
+import { usePagedQuery } from "./usePagedQuery";
 
 export function useMyJobs() {
   return useQuery({
@@ -9,10 +10,10 @@ export function useMyJobs() {
   });
 }
 
-export function useBrowseJobs(filters?: { category?: string; city?: string }) {
-  return useQuery({
+export function useBrowseJobs(filters: jobsApi.JobFilters) {
+  return usePagedQuery({
     queryKey: ["browseJobs", filters],
-    queryFn: () => jobsApi.getBrowseJobs(filters),
+    fetchPage: (page) => jobsApi.getBrowseJobs(filters, page),
   });
 }
 
@@ -42,27 +43,35 @@ export function useJobProposals(jobId: string) {
   });
 }
 
+export function useMyProposals() {
+  return useQuery({
+    queryKey: ["myProposals"],
+    queryFn: proposalsApi.getMyProposals,
+  });
+}
+
 export function useSubmitProposal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: { jobId: string; message: string; priceEstimate: number }) =>
-      proposalsApi.submitProposal(data.jobId, {
-        message: data.message,
-        priceEstimate: data.priceEstimate,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["browseJobs"] });
+    mutationFn: ({ jobId, ...data }: { jobId: string; message: string; priceEstimate: number }) =>
+      proposalsApi.submitProposal(jobId, data),
+    onSuccess: (_, { jobId }) => {
+      queryClient.invalidateQueries({ queryKey: ["job", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["myProposals"] });
     },
   });
 }
 
-export function useUpdateProposalStatus() {
+export function useUpdateProposalStatus(jobId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: { proposalId: string; status: "ACCEPTED" | "REJECTED" }) =>
       proposalsApi.updateProposalStatus(data.proposalId, data.status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["proposals"] });
+      // Accepting also closes the job and rejects the other proposals.
+      queryClient.invalidateQueries({ queryKey: ["proposals", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["job", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["myJobs"] });
     },
   });
 }

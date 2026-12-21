@@ -9,6 +9,7 @@ import { ChevronLeftIcon, UserIcon, MailIcon, PhoneIcon, LockIcon } from "@/comp
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useRegister } from "@/hooks/useAuth";
+import { getErrorMessage } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
 export default function RegisterScreen() {
@@ -20,9 +21,19 @@ export default function RegisterScreen() {
   const [role, setRole] = useState<"CLIENT" | "WORKER">("CLIENT");
   const registerMutation = useRegister();
 
+  const isPasswordShort = password.length < 8;
+  const canSubmit = !!firstName.trim() && !!lastName.trim() && !!email.trim() && !isPasswordShort;
+
   const handleRegister = () => {
-    if (!firstName || !lastName || !email || !password) return;
-    registerMutation.mutate({ firstName, lastName, email, phone: phone || undefined, password, role });
+    if (!canSubmit) return;
+    registerMutation.mutate({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      phone: phone.trim() || undefined,
+      password,
+      role,
+    });
   };
 
   return (
@@ -80,6 +91,7 @@ export default function RegisterScreen() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              error={password && isPasswordShort ? i18n.t("errors.passwordShort") : undefined}
             />
 
             <View style={styles.section}>
@@ -112,12 +124,12 @@ export default function RegisterScreen() {
               title={i18n.t("register.createAccount")}
               onPress={handleRegister}
               loading={registerMutation.isPending}
-              disabled={!firstName || !lastName || !email || !password}
+              disabled={!canSubmit}
             />
 
             {registerMutation.isError && (
               <Text style={styles.errorText}>
-                {registerMutation.error?.message || i18n.t("common.error")}
+                {getErrorMessage(registerMutation.error)}
               </Text>
             )}
           </View>

@@ -83,9 +83,11 @@ apiClient.interceptors.response.use(
       const refreshToken = await getRefreshToken();
       if (!refreshToken) throw new Error("No refresh token");
 
-      const { data: refreshBody } = await axios.post(`${API_URL}/auth/refresh`, {
-        refreshToken,
-      });
+      const { data: refreshBody } = await axios.post(
+        `${API_URL}/auth/refresh`,
+        { refreshToken },
+        { timeout: 15000 }
+      );
 
       // Same { data, ... } envelope as every other response; unwrap it.
       const refreshPayload = refreshBody?.data ?? refreshBody;
@@ -98,8 +100,14 @@ apiClient.interceptors.response.use(
       return apiClient(originalRequest);
     } catch (refreshError) {
       processQueue(refreshError, null);
-      await useAuthStore.getState().logout();
-      router.replace("/(auth)/welcome");
+      // A lost connection or a server fault says nothing about the session, so keep it.
+      const isTemporary =
+        axios.isAxiosError(refreshError) &&
+        (!refreshError.response || refreshError.response.status >= 500);
+      if (!isTemporary) {
+        await useAuthStore.getState().logout();
+        router.replace("/(auth)/welcome");
+      }
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

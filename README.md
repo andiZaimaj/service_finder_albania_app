@@ -63,7 +63,7 @@ npx expo start --android
 
 ## Tech Stack
 
-- **Expo SDK 56** with Expo Router (file-based routing)
+- **Expo SDK 57** with Expo Router (file-based routing)
 - **TypeScript** (strict mode)
 - **NativeWind v4** (Tailwind CSS for React Native)
 - **React Query v5** (TanStack Query) for server state
@@ -82,7 +82,9 @@ app/                    # Expo Router pages
   (auth)/               # Auth screens (welcome, login, register)
   (tabs)/               # Main tab screens (home, saved, inbox, profile)
   worker/[id]           # Worker profile
-  job/                  # Job screens (detail, create, browse, my-jobs)
+  job/                  # Job screens (detail, create, browse, my-jobs, my-proposals)
+  profile/edit          # Worker profile editing (trades, cities, bio)
+  admin/ids/            # Checking the IDs of workers, for admins only
   proposal/[jobId]      # Proposals view
   messages/[userId]     # Chat conversation
   notifications/        # Notifications list
@@ -101,7 +103,8 @@ types/                  # TypeScript interfaces
 - Guest browsing with sign-in prompts
 - Client flow: browse workers, post jobs, review proposals, message workers
 - Worker flow: dashboard, browse jobs, submit proposals, manage subscription
-- English/Albanian language toggle
+- Admin flow: check the IDs that workers uploaded, then verify or refuse them
+- English/Albanian language toggle, which also covers notifications
 - Glassmorphism UI with blur effects and gradient backgrounds
 - Pull-to-refresh on all list screens
 - Auto token refresh on 401 responses

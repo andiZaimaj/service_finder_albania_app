@@ -5,11 +5,11 @@ import { AppBackground } from "@/components/ui/AppBackground";
 import { PillButton } from "@/components/ui/PillButton";
 import { Field } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
-import { GlassCard } from "@/components/ui/GlassCard";
 import { ChevronLeftIcon, MailIcon, LockIcon } from "@/components/ui/SvgIcons";
 import { Colors } from "@/constants/colors";
 import { Fonts } from "@/constants/typography";
 import { useLogin } from "@/hooks/useAuth";
+import { getErrorMessage, getErrorStatus } from "@/lib/api/errors";
 import i18n from "@/lib/i18n";
 
 export default function LoginScreen() {
@@ -19,7 +19,7 @@ export default function LoginScreen() {
 
   const handleLogin = () => {
     if (!email || !password) return;
-    loginMutation.mutate({ email, password });
+    loginMutation.mutate({ email: email.trim(), password });
   };
 
   return (
@@ -58,6 +58,8 @@ export default function LoginScreen() {
               onChangeText={setPassword}
               secureTextEntry
               autoComplete="password"
+              returnKeyType="go"
+              onSubmitEditing={handleLogin}
             />
 
             <TouchableOpacity
@@ -78,28 +80,11 @@ export default function LoginScreen() {
 
             {loginMutation.isError && (
               <Text style={styles.errorText}>
-                {loginMutation.error?.message || i18n.t("common.error")}
+                {getErrorStatus(loginMutation.error) === 401
+                  ? i18n.t("errors.invalidCredentials")
+                  : getErrorMessage(loginMutation.error)}
               </Text>
             )}
-          </View>
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>{i18n.t("login.orContinueWith")}</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <View style={styles.socialRow}>
-            <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-              <GlassCard padding={14}>
-                <Text style={styles.socialText}>Google</Text>
-              </GlassCard>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.socialButton} activeOpacity={0.7}>
-              <GlassCard padding={14}>
-                <Text style={styles.socialText}>Apple</Text>
-              </GlassCard>
-            </TouchableOpacity>
           </View>
 
           <View style={styles.footer}>
@@ -148,35 +133,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: Fonts.body,
     color: Colors.error,
-    textAlign: "center",
-  },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 28,
-    gap: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.sand,
-  },
-  dividerText: {
-    fontSize: 13,
-    fontFamily: Fonts.body,
-    color: Colors.inkMute,
-  },
-  socialRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  socialButton: {
-    flex: 1,
-  },
-  socialText: {
-    fontSize: 14,
-    fontFamily: Fonts.bodySemibold,
-    color: Colors.ink,
     textAlign: "center",
   },
   footer: {
